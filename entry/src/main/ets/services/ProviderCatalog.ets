@@ -105,13 +105,13 @@ export const FREE_PROVIDERS: ProviderDef[] = [
 ];
 
 /**
- * 离线翻译（端侧内置模型，中英双向）。
+ * 本地翻译（端侧内置模型，中英双向；对外产品名「本地翻译」）。
  * 刻意不进 FREE_PROVIDERS：它不在「服务商管理页」的免费通道分组里出现，
  * 有独立管理页（OfflineTranslatePage），只在「添加服务商」面板与引擎行中出现。
  */
 export const OFFLINE_PROVIDER: ProviderDef = {
   id: 'offline',
-  label: '离线翻译',
+  label: '本地翻译',
   color: '#0BB36B',
   badge: '离',
   kind: 'builtin-free',

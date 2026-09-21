@@ -95,6 +95,11 @@ struct Index {
   ];
   private readonly TAB_LABELS: string[] = ['翻译', '历史', '我的'];
 
+  /** 每次进入前台广播一次（含首启）：翻译页借此检测是否需要弹首启解压引导 */
+  onPageShow(): void {
+    AppStorage.setOrCreate('nmt_onboard_tick', Date.now());
+  }
+
   /** 系统返回键：历史页多选/回收站态时拦截，通知历史页退出子模式而非退出应用 */
   onBackPress(): boolean {
     if (this.historySubmode) {

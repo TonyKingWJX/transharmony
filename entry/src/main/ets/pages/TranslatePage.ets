@@ -9,6 +9,7 @@
 
 import { pasteboard, BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { connection } from '@kit.NetworkKit';
 import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
 import {
   ChipGroup,
@@ -30,6 +31,7 @@ import { EngineRegistry } from '../services/EngineRegistry';
 import { TranslateUseCase } from '../services/TranslateUseCase';
 import { settingsStore } from '../services/SettingsStore';
 import { OFFLINE_ENGINE_ID } from '../services/OfflineTranslator';
+import { NmtBridge, NmtExtractState } from '../services/NmtBridge';
 import { SpeechService } from '../services/SpeechService';
 import { AGGREGATE_ID, EngineSelector, PILL_VERSION_KEY } from '../components/EngineSelector';
 import { LangSelector } from '../components/LangSelector';
@@ -48,6 +50,18 @@ export struct TranslatePageContent {
   @State toLang: LangCode = 'en';
   /** 'aggregate' 或具体引擎 id（'edge' | 服务实例 id） */
   @State engineId: string = 'edge';
+  // ---- 首启解压引导（半模态三阶段：ask 决策 / progress 进度 / done 完成） ----
+  @State showOnboard: boolean = false;
+  @State onboardPhase: string = 'progress';
+  @StorageProp('nmt_extract_state') @Watch('onExtractStateChange') extractStateJson: string = '';
+  /** Index.onPageShow 每次进前台广播一次：驱动引导检测（覆盖首启/回前台/重进应用） */
+  @StorageProp('nmt_onboard_tick') @Watch('onOnboardTick') onboardTick: number = 0;
+  /** 断网自动切换：默认网络监听连接（aboutToAppear 注册、aboutToDisappear 注销） */
+  private netConn: connection.NetConnection | null = null;
+  /** 断网自动切换：切到本地翻译前的云端引擎（网络恢复时切回） */
+  private preOfflineEngineId: string = '';
+  /** 断网自动切换：当前选中是否为自动切换结果（手动选择会取消自动切回） */
+  private autoSwitchedToOffline: boolean = false;
   @State inputText: string = '';
   @State resultText: string = '';
   @State resultMeta: string = '';
@@ -131,11 +145,206 @@ export struct TranslatePageContent {
     }
     this.sanitizeLangSelection();
     this.ensureEngineUsable();
+    this.registerNetWatcher();
+    this.startOnboardMonitor();
+  }
+
+  // ---- 首启解压引导 ----
+
+  private onboardTimer: number = -1;
+  /** 面板是否成功弹出过（未弹出则每秒重试，直到真正挂载） */
+  private onboardPresented: boolean = false;
+  /** 用户主动关闭后面板不再自动弹出（解压继续） */
+  private onboardUserClosed: boolean = false;
+
+  /** 每次进前台/首帧都启动监控：自动开始解压 + 保证面板弹出 */
+  private onOnboardTick(): void {
+    this.startOnboardMonitor();
+  }
+
+  private startOnboardMonitor(): void {
+    if (this.onboardTimer >= 0) {
+      return;
+    }
+    this.onboardTimer = setInterval((): void => {
+      if (settingsStore.getNmtOnboardDone()) {
+        this.stopOnboardMonitor();  // 已完成过（历史会话）：彻底静默
+        return;
+      }
+      const undone = NmtBridge.hasUndonePacks();
+      const running = NmtBridge.extractRunningNow();
+      if (!undone && !running) {
+        this.stopOnboardMonitor();  // 全部就绪且无任务：老用户无感
+        return;
+      }
+      // 自动开始/续跑解压（失败时不自动重试，由面板「重试」触发，避免失败循环）
+      const failed = NmtBridge.parseExtractState(this.extractStateJson).failed;
+      if (undone && !running && !failed) {
+        NmtBridge.startBackgroundExtraction();
+      }
+      // 面板弹出保证：从未成功挂载且用户没主动关过 → 每秒重试
+      if (undone && !this.showOnboard && !this.onboardPresented && !this.onboardUserClosed) {
+        this.showOnboard = true;
+      }
+    }, 1000);
+  }
+
+  private stopOnboardMonitor(): void {
+    if (this.onboardTimer >= 0) {
+      clearInterval(this.onboardTimer);
+      this.onboardTimer = -1;
+    }
+  }
+
+  private onboardState(): NmtExtractState {
+    return NmtBridge.parseExtractState(this.extractStateJson);
+  }
+
+  /** 进度状态变化：running 归零 = 首次解压完成（一生一次）：面板切完成态 + toast 一次 */
+  private onExtractStateChange(): void {
+    const s = NmtBridge.parseExtractState(this.extractStateJson);
+    if (s.failed || s.running) {
+      return;
+    }
+    if (this.onboardPhase === 'progress' && NmtBridge.extractionAttempted()) {
+      this.onboardPhase = 'done';
+      settingsStore.setNmtOnboardDone();
+      this.toast('本地翻译包解压完成');
+      setTimeout((): void => {
+        this.showOnboard = false;
+        this.stopOnboardMonitor();
+      }, 2000);
+    }
+  }
+
+  /** 首启解压引导半模态（状态展示：需要解压 + 进度 → 完成；解压自动进行，无需选择） */
+  @Builder
+  onboardSheetBuilder() {
+    Column({ space: 14 }) {
+      Text(this.onboardPhase === 'done' ? '本地翻译包解压完成' : '需要解压本地翻译包')
+        .fontSize(17)
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.font_primary'))
+        .width('100%')
+
+      if (this.onboardPhase === 'progress') {
+        Text('首次使用前需将内置语言包解压到本机（中→英 76MB · 英→中 76MB · 多语 468MB）。' +
+          '解压自动进行，不影响正常使用；完成后即可离线翻译。')
+          .fontSize(13)
+          .lineHeight(20)
+          .fontColor($r('app.color.font_secondary'))
+          .width('100%')
+        Progress({ value: this.onboardState().overallPct, total: 100, type: ProgressType.Linear })
+          .width('100%')
+          .color($r('app.color.brand'))
+        Text((this.onboardState().failed ? '解压失败' :
+          '正在解压：' + (this.onboardState().packLabel.length > 0 ? this.onboardState().packLabel : '语言包'))
+          + `  ${this.onboardState().overallPct}%`)
+          .fontSize(12)
+          .fontColor($r('app.color.font_secondary'))
+          .width('100%')
+        if (this.onboardState().failed) {
+          Text('失败原因：' + this.onboardState().errMsg)
+            .fontSize(12)
+            .fontColor(Color.Red)
+            .width('100%')
+          Button('重试')
+            .fontSize(14)
+            .fontColor(Color.White)
+            .backgroundColor($r('app.color.brand'))
+            .width('100%')
+            .height(40)
+            .borderRadius(20)
+            .onClick(() => {
+              NmtBridge.startBackgroundExtraction();
+            })
+        }
+      } else {
+        Text('3 个语言包全部就绪，断网也能使用本地翻译。')
+          .fontSize(13)
+          .lineHeight(20)
+          .fontColor($r('app.color.font_secondary'))
+          .width('100%')
+        Button('开始使用')
+          .fontSize(14)
+          .fontColor(Color.White)
+          .backgroundColor($r('app.color.brand'))
+          .width('100%')
+          .height(40)
+          .borderRadius(20)
+          .onClick(() => {
+            this.showOnboard = false;
+          })
+      }
+    }
+    .padding({ left: 20, right: 20, top: 18, bottom: 10 })
+    .width('100%')
   }
 
   /** 自定义弹窗控制器随组件销毁置空（官方建议写法） */
   aboutToDisappear(): void {
     this.imgSourceDialog = null;
+    this.unregisterNetWatcher();
+    this.stopOnboardMonitor();
+  }
+
+  /** 断网自动切换（chip 级）：监听默认网络，断网把所选云端引擎切到本地翻译，恢复后切回 */
+  private registerNetWatcher(): void {
+    try {
+      this.netConn = connection.createNetConnection();
+      this.netConn.on('netLost', (): void => {
+        this.applyNetworkState(false);
+      });
+      this.netConn.on('netAvailable', (): void => {
+        this.applyNetworkState(true);
+      });
+      this.netConn.register((): void => {
+        // 注册完成回调（必须调用 register 才开始监听）
+      });
+    } catch (e) {
+      hilog.warn(0x0001, 'TranslatePage', 'net watcher register failed: %{public}s',
+        e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  private unregisterNetWatcher(): void {
+    try {
+      this.netConn?.unregister((): void => {
+        // 注销完成回调
+      });
+      this.netConn = null;
+    } catch (e) {
+      // 注销失败忽略
+    }
+  }
+
+  /** 网络状态变化 → chip 自动切换（聚合模式与本地翻译不可用时不动） */
+  private applyNetworkState(online: boolean): void {
+    if (online) {
+      // 网络恢复：释放本地模型内存（回云端引擎；之后手动选本地翻译会自动重载）
+      NmtBridge.releaseNow();
+      if (this.autoSwitchedToOffline && this.engineId === OFFLINE_ENGINE_ID
+        && this.preOfflineEngineId.length > 0 && EngineRegistry.byId(this.preOfflineEngineId) !== undefined) {
+        this.engineId = this.preOfflineEngineId;
+        AppStorage.setOrCreate('pref_engine_id', this.engineId);
+      }
+      this.autoSwitchedToOffline = false;
+      this.preOfflineEngineId = '';
+      return;
+    }
+    // 断网：当前为云端引擎且本地翻译已注册（总开关+语言包均启用）时自动切到本地翻译
+    if (this.engineId === OFFLINE_ENGINE_ID || this.engineId === AGGREGATE_ID) {
+      return;
+    }
+    const offline = EngineRegistry.byId(OFFLINE_ENGINE_ID);
+    if (offline === undefined) {
+      return;
+    }
+    this.preOfflineEngineId = this.engineId;
+    this.autoSwitchedToOffline = true;
+    this.engineId = OFFLINE_ENGINE_ID;
+    AppStorage.setOrCreate('pref_engine_id', this.engineId);
+    this.toast('当前无网络，已切换至本地翻译');
   }
 
   /** 切回翻译页 tab 时刷新引擎行（服务可能增删/排序/开关） */
@@ -178,12 +387,12 @@ export struct TranslatePageContent {
   private async disableService(id: string): Promise<void> {
     const adapter = EngineRegistry.byId(id);
     if (id === OFFLINE_ENGINE_ID) {
-      // 离线翻译：× = 关总开关，可在「离线翻译」管理页或添加面板重新开启
+      // 本地翻译：× = 关总开关，可在「本地翻译」管理页或添加面板重新开启
       await settingsStore.setOfflineEnabled(false);
       TranslateUseCase.refreshServices();
       this.bumpPill();
       this.ensureEngineUsable();
-      this.toast('已停用 ' + (adapter !== undefined ? adapter.label : id) + '，可在「离线翻译」页重新启用');
+      this.toast('已停用 ' + (adapter !== undefined ? adapter.label : id) + '，可在「本地翻译」页重新启用');
       return;
     }
     if (EngineRegistry.isBuiltin(id)) {
@@ -321,8 +530,12 @@ export struct TranslatePageContent {
       this.resultText = result.text;
       this.detectedFrom = result.detectedFrom ?? '';
       const pair = TranslateUseCase.describePair(result.detectedFrom ?? this.fromLang, this.toLang);
-      const engine = EngineRegistry.byId(this.engineId);
-      this.resultMeta = (engine !== undefined ? engine.label + ' · ' : '') + pair;
+      // 元信息显示实际执行的引擎（断网自动切换后与所选引擎可能不同）
+      const actual = EngineRegistry.byId(result.providerId);
+      this.resultMeta = (actual !== undefined ? actual.label + ' · ' : '') + pair;
+      if (result.providerId !== this.engineId) {
+        this.toast('当前无网络，已自动切换至本地翻译');
+      }
     } catch (e) {
       if (seq !== this.runSeq) {
         return;
@@ -672,6 +885,9 @@ export struct TranslatePageContent {
 
   private pickEngine(id: string): void {
     this.stopAllSpeech();
+    // 手动选择引擎：取消断网自动切回（尊重用户在网络恢复前的明确选择）
+    this.autoSwitchedToOffline = false;
+    this.preOfflineEngineId = '';
     if (id === AGGREGATE_ID) {
       this.engineId = AGGREGATE_ID;
     } else {
@@ -775,6 +991,22 @@ export struct TranslatePageContent {
       }
       .width('100%')
       .height('100%')
+      // 首启解压引导：独立半模态（需要解压+进度 → 完成）；蒙层/返回关闭后解压继续
+      .bindSheet($$this.showOnboard, this.onboardSheetBuilder(), {
+        height: SheetSize.FIT_CONTENT,
+        showClose: false,
+        preferType: SheetType.POPUP,
+        backgroundColor: $r('app.color.card_bg'),
+        onAppear: (): void => {
+          this.onboardPresented = true;  // 成功挂载：停止重试弹出
+        },
+        onDisappear: (): void => {
+          this.onboardPresented = false;
+          if (this.onboardPhase !== 'done') {
+            this.onboardUserClosed = true;  // 用户主动关：本会话不再自动弹出（解压继续）
+          }
+        }
+      })
 
     }
     .width('100%')
@@ -1411,7 +1643,8 @@ if (this.errMsg.length > 0) {
       if (this.loading && this.resultText.length === 0) {
         Row({ space: 10 }) {
           LoadingProgress().width(20).height(20).color($r('app.color.brand'))
-          Text(this.isAISelected() ? 'AI 翻译生成中' : '翻译中')
+          Text(this.isAISelected() ? 'AI 翻译生成中'
+            : (NmtBridge.extractRunningNow() ? '正在准备本地模型…' : '翻译中'))
             .fontSize(14)
             .fontColor($r('app.color.font_secondary'))
         }

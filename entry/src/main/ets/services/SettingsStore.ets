@@ -593,9 +593,9 @@ export class SettingsStore {
     await this.put('builtin_order', JSON.stringify(ids));
   }
 
-  // ---- 离线翻译（内置端侧引擎，独立管理页，不进免费通道/服务列表体系）----
-  // added=已在添加面板/管理页开启过（仅控制添加面板是否还显示「离线翻译」条目）；
-  // enabled=总开关；pack_enabled=「中英离线包」开关（内置包不可删除，只能停用）。
+  // ---- 本地翻译（内置端侧引擎，独立管理页，不进免费通道/服务列表体系；对外产品名「本地翻译」）----
+  // added=已在添加面板/管理页开启过（仅控制添加面板是否还显示「本地翻译」条目）；
+  // enabled=总开关（默认启用：默认引擎即本地翻译）；pack_enabled=「中英离线包」开关（内置包不可删除，只能停用）。
 
   getOfflineAdded(): boolean {
     return this.pref !== null ? this.pref.getSync('offline_added', false) === true : false;
@@ -605,9 +605,10 @@ export class SettingsStore {
     await this.put('offline_added', v);
   }
 
-  /** 总开关：关闭后离线引擎不进引擎行/聚合（即使语言包在已下载列表中启用） */
+  /** 总开关（默认启用）：关闭后离线引擎不进引擎行/聚合（即使语言包在已下载列表中启用）；
+   *  用户显式关闭过（存储值为 false）则保持关闭 */
   getOfflineEnabled(): boolean {
-    return this.pref !== null ? this.pref.getSync('offline_enabled', false) === true : false;
+    return this.pref !== null ? this.pref.getSync('offline_enabled', true) !== false : true;
   }
 
   async setOfflineEnabled(v: boolean): Promise<void> {
@@ -621,6 +622,24 @@ export class SettingsStore {
 
   async setOfflinePackEnabled(v: boolean): Promise<void> {
     await this.put('offline_pack_enabled', v);
+  }
+
+  /** 「多语本地包」开关（默认启用：包随应用内置，未动过开关即视为启用） */
+  getOfflineMultiEnabled(): boolean {
+    return this.pref !== null ? this.pref.getSync('offline_multi_enabled', true) !== false : true;
+  }
+
+  async setOfflineMultiEnabled(v: boolean): Promise<void> {
+    await this.put('offline_multi_enabled', v);
+  }
+
+  /** 本地翻译包首启解压引导完成标记（解压完成后落盘；未完成时下次启动重弹引导） */
+  getNmtOnboardDone(): boolean {
+    return this.pref?.getSync('nmt_onboard_done', '') === '1';
+  }
+
+  setNmtOnboardDone(): Promise<void> {
+    return this.put('nmt_onboard_done', '1');
   }
 
   /** 离线引擎是否生效中（总开关 + 语言包均开启；added 只影响添加面板展示） */
@@ -754,8 +773,13 @@ export class SettingsStore {
   }
 
   // ---- 默认引擎 ----
+  /** 未手动选过引擎时默认「本地翻译」（总开关被显式关闭时回退免费通道微软） */
   getEngineId(): string {
-    return this.pref?.getSync('engine_id', 'edge') as string;
+    const v = this.pref?.getSync('engine_id', '') as string;
+    if (v !== undefined && v.length > 0) {
+      return v;
+    }
+    return this.isOfflineActive() ? 'offline' : 'edge';
   }
 
   setEngineId(id: string): Promise<void> {

@@ -1,5 +1,6 @@
 import { Context, common } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { connection } from '@kit.NetworkKit';
 import pluginHost from 'libpluginhost.so';
 import { EngineRegistry } from './EngineRegistry';
 import { BaiduAdapter } from './BaiduAdapter';
@@ -321,15 +322,26 @@ export class TranslateUseCase {
    * 单引擎翻译（含历史写入；图片翻译通过 extra 声明 recordType/meta）。
    * onDelta 可选：引擎支持流式（AI/插件）时逐段回传累积文本，非流式引擎忽略。
    * 看门狗：非流式 60s 总上限；流式 30s 无增量判死（长流式不受总时长限制）。
+   * 断网自动切换：所选为云端引擎且设备无可用网络时，自动路由到本地翻译（仅中英对；
+   * 本地翻译未启用或语言对不支持时维持原引擎，由其返回网络错误）。聚合模式无需切换
+   * （云端卡各自失败、本地卡正常返回）。
    */
   static async translate(text: string, from: string, to: string, engineId: string,
     style: TranslateStyle = 'plain', extra?: TranslateExtra,
     onDelta?: (fullText: string) => void): Promise<TranslationResult> {
     await TranslateUseCase.guardSensitive(text);
-    const adapter = EngineRegistry.byId(engineId);
+    let adapter = EngineRegistry.byId(engineId);
     if (adapter === undefined) {
       devLogStore.append('error', 'translate', '请求失败：未知翻译服务 ' + engineId);
       return Promise.reject(new Error('未知翻译服务: ' + engineId));
+    }
+    // 断网自动切换：网络不可用且所选引擎非本地翻译时，改走本地引擎（语言对须受支持）
+    if (adapter.id !== OFFLINE_ENGINE_ID && !connection.hasDefaultNetSync()) {
+      const offline = EngineRegistry.byId(OFFLINE_ENGINE_ID);
+      if (offline !== undefined && TranslateUseCase.supportsPair(offline.id, from, to)) {
+        devLogStore.append('info', 'translate', '当前无可用网络，自动切换至本地翻译');
+        adapter = offline;
+      }
     }
     // 语言对预检：引擎未声明支持时立即给出明确提示，不发起注定失败的请求
     if (!TranslateUseCase.supportsPair(adapter.id, from, to)) {

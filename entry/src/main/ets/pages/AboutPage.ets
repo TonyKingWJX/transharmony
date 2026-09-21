@@ -15,7 +15,7 @@ import { pasteboard } from '@kit.BasicServicesKit';
 import { settingsStore } from '../services/SettingsStore';
 import { devLogStore } from '../services/DevLogStore';
 
-export const APP_VERSION: string = 'v1.0.5';
+export const APP_VERSION: string = 'v1.0.6';
 
 /** 开发者/运营者名称：须与 AppGallery Connect 上提交的开发者名称保持一致（审核要求） */
 export const DEVELOPER_NAME: string = '鸿译开发团队';
@@ -31,9 +31,22 @@ interface UpdateEntry {
 
 const UPDATE_LOG: UpdateEntry[] = [
   {
+    version: 'v1.0.6',
+    date: '2026-09-19',
+    current: true,
+    items: [
+      '新增「本地翻译」：内置本地翻译包，无需联网即可翻译，译文不出设备',
+      '中英本地包：中英互译专用模型，出结果更快',
+      '多语本地包：支持与日语、韩语、法语、德语、西班牙语、俄语、泰语、越南语、印尼语互译',
+      '断网自动切换：网络不可用时自动改用本地翻译，联网恢复自动切回',
+      '首次启动自动解压本地翻译包：进度实时可见，完成后即可离线使用',
+      '内存优化：退到后台、网络恢复或空闲时自动释放模型占用的内存'
+    ]
+  },
+  {
     version: 'v1.0.5',
     date: '2026-09-15',
-    current: true,
+    current: false,
     items: [
       '新增「语音服务TTS」：服务页新增入口，支持小米 MiMo、OpenAI、OpenAI 兼容、Anthropic 兼容云端语音合成，偏好设置中选择生效',
       '新增「文字识别服务OCR」：支持腾讯OCR、百度OCR 传统服务商与 AI 视觉服务商（自动获取视觉模型），拍照翻译时生效',

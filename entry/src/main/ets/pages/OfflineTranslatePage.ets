@@ -1,12 +1,13 @@
 import { settingsStore } from '../services/SettingsStore';
 import { TranslateUseCase } from '../services/TranslateUseCase';
 import { OFFLINE_PROVIDER } from '../services/ProviderCatalog';
-import { OFFLINE_PACK_ZH_EN, OfflineTranslator } from '../services/OfflineTranslator';
+import { OFFLINE_PACK_MULTI, OFFLINE_PACK_ZH_EN, OfflineTranslator } from '../services/OfflineTranslator';
+import { NmtBridge } from '../services/NmtBridge';
 import { PILL_VERSION_KEY } from '../components/EngineSelector';
 
 /**
- * 离线翻译管理页（NavDestination 二级页，从「翻译服务」一级页进入）：
- *  - 总开关：启用/关闭离线翻译（关闭后引擎行与聚合模式均不出现离线引擎）
+ * 本地翻译管理页（NavDestination 二级页，从「翻译服务」一级页进入；对外产品名「本地翻译」）：
+ *  - 总开关：启用/关闭本地翻译（关闭后引擎行与聚合模式均不出现离线引擎）
  *  - 已下载：内置「中英离线包」（行内开关 + 删除图标置灰——内置包不可删除）
  *  - 未下载：本期不做（预留：未来可下载语言包在此列出，含下载入口与删除）
  */
@@ -20,6 +21,18 @@ export struct OfflineTranslatePage {
   /** 总开关与语言包开关的镜像态（aboutToAppear/onShown 时从存储刷新） */
   @State masterOn: boolean = false;
   @State packOn: boolean = true;
+  @State multiOn: boolean = true;
+  /** 多语包状态：沙箱已解压 / 随包内置（未解压）/ 未随包 */
+  @State multiSandbox: boolean = false;
+  @State multiBundled: boolean = false;
+  /** 解压进度（AppStorage 共享，解压中时包行显示百分比） */
+  @StorageProp('nmt_extract_state') extractStateJson: string = '';
+
+  /** 包行内的解压进度后缀 */
+  private extractSuffixFor(packId: string): string {
+    const s = NmtBridge.parseExtractState(this.extractStateJson);
+    return s.running && s.packId === packId ? ` · 解压中 ${s.overallPct}%` : '';
+  }
 
   aboutToAppear(): void {
     this.refresh();
@@ -28,6 +41,9 @@ export struct OfflineTranslatePage {
   private refresh(): void {
     this.masterOn = settingsStore.getOfflineEnabled();
     this.packOn = settingsStore.getOfflinePackEnabled();
+    this.multiOn = settingsStore.getOfflineMultiEnabled();
+    this.multiSandbox = NmtBridge.modelInstalled(OFFLINE_PACK_MULTI.id, 'any');
+    this.multiBundled = NmtBridge.hasRawModel(OFFLINE_PACK_MULTI.id, 'any');
   }
 
   private toast(msg: string): void {
@@ -48,7 +64,7 @@ export struct OfflineTranslatePage {
       await settingsStore.setOfflineAdded(true);
     }
     this.applyChange();
-    this.toast(on ? '已启用离线翻译，引擎行与聚合模式将使用端侧模型' : '已关闭离线翻译');
+    this.toast(on ? '已启用本地翻译，引擎行与聚合模式将使用端侧模型' : '已关闭本地翻译');
   }
 
   /** 语言包开关：仅停用/启用该包，不删除（内置包不可删除） */
@@ -57,7 +73,17 @@ export struct OfflineTranslatePage {
     await settingsStore.setOfflinePackEnabled(on);
     this.applyChange();
     if (!on && this.masterOn) {
-      this.toast('已停用中英离线包，离线翻译暂不可用');
+      this.toast('已停用中英本地包，本地翻译暂不可用');
+    }
+  }
+
+  /** 多语包开关：仅停用/启用该包（内置包不可删除；中英包不受影响） */
+  private async toggleMulti(on: boolean): Promise<void> {
+    this.multiOn = on;
+    await settingsStore.setOfflineMultiEnabled(on);
+    this.applyChange();
+    if (!on && this.masterOn) {
+      this.toast('已停用多语本地包，中英互译不受影响');
     }
   }
 
@@ -85,7 +111,7 @@ export struct OfflineTranslatePage {
             this.pathStack.pop();
           })
 
-          Text('离线翻译')
+          Text('本地翻译')
             .fontSize(20)
             .fontWeight(FontWeight.Bold)
             .fontColor($r('app.color.font_primary'))
@@ -110,11 +136,11 @@ export struct OfflineTranslatePage {
                   .borderRadius(12)
                   .linearGradient({ angle: 135, colors: [['#0BB36B', 0.0], ['#3ED598', 1.0]] })
                 Column({ space: 3 }) {
-                  Text('启用离线翻译')
+                  Text('启用本地翻译')
                     .fontSize(15)
                     .fontWeight(FontWeight.Medium)
                     .fontColor($r('app.color.font_primary'))
-                  Text('引擎行出现「离线翻译」，聚合模式参与并发')
+                  Text('引擎行出现「本地翻译」，聚合模式参与并发；断网时自动启用')
                     .fontSize(11)
                     .fontColor($r('app.color.font_tertiary'))
                 }
@@ -171,8 +197,8 @@ export struct OfflineTranslatePage {
                         .height(6)
                         .fill(this.packOn && this.masterOn
                           ? $r('app.color.confirm') : $r('app.color.font_fourth'))
-                      Text(OFFLINE_PACK_ZH_EN.pair + ' · ' + OfflineTranslator.packSizeLabel()
-                        + (this.packOn ? '' : ' · 已停用'))
+                    Text(OFFLINE_PACK_ZH_EN.pair + ' · ' + OfflineTranslator.packSizeLabel()
+                      + this.extractSuffixFor('zh-en') + (this.packOn ? '' : ' · 已停用'))
                         .fontSize(11)
                         .fontColor(this.packOn && this.masterOn
                           ? $r('app.color.confirm') : $r('app.color.font_fourth'))
@@ -204,6 +230,62 @@ export struct OfflineTranslatePage {
                 .padding({ left: 12, right: 12, top: 11, bottom: 11 })
                 .alignItems(VerticalAlign.Center)
                 .opacity(this.masterOn ? 1 : 0.55)
+
+              // 多语本地包（M2M100，内置）：开关停用/启用，与中英包同权、不可删除
+              Row({ space: 12 }) {
+                Text('多')
+                  .fontSize(16)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(Color.White)
+                  .width(40)
+                  .height(40)
+                  .textAlign(TextAlign.Center)
+                  .borderRadius(12)
+                  .backgroundColor(OFFLINE_PROVIDER.color)
+                Column({ space: 4 }) {
+                  Text(OFFLINE_PACK_MULTI.label)
+                    .fontSize(15)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor($r('app.color.font_primary'))
+                  Row({ space: 5 }) {
+                    Circle()
+                      .width(6)
+                      .height(6)
+                      .fill((this.multiSandbox || this.multiBundled) && this.masterOn && this.multiOn
+                        ? $r('app.color.confirm') : $r('app.color.font_fourth'))
+                    Text(OFFLINE_PACK_MULTI.pair + ' · 内置' + this.extractSuffixFor('multi')
+                      + (this.multiOn ? '' : ' · 已停用'))
+                      .fontSize(11)
+                      .fontColor((this.multiSandbox || this.multiBundled) && this.masterOn && this.multiOn
+                        ? $r('app.color.confirm') : $r('app.color.font_fourth'))
+                  }
+                  .alignItems(VerticalAlign.Center)
+                }
+                .alignItems(HorizontalAlign.Start)
+                .layoutWeight(1)
+
+                Toggle({ type: ToggleType.Switch, isOn: this.multiOn })
+                  .width(40)
+                  .height(24)
+                  .selectedColor($r('app.color.brand'))
+                  .onChange((on: boolean) => {
+                    this.toggleMulti(on);
+                  })
+
+                // 内置包不可删除：图标置灰，点击仅提示
+                SymbolGlyph($r('sys.symbol.trash'))
+                  .fontSize(16)
+                  .fontColor([$r('app.color.font_fourth')])
+                  .opacity(0.4)
+                  .padding(6)
+                  .onClick(() => {
+                    this.toast('内置语言包不可删除，可关闭开关停用');
+                  })
+              }
+              .width('100%')
+              .padding({ left: 12, right: 12, top: 11, bottom: 11 })
+              .alignItems(VerticalAlign.Center)
+              .opacity(this.masterOn ? 1 : 0.55)
               }
               .width('100%')
               .borderRadius(16)

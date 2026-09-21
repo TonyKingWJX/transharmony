@@ -105,12 +105,12 @@ export struct EngineSelector {
         sortable: true
       });
     }
-    // 离线翻译（端侧内置模型）：生效中即出现在免费通道之后，排序经引擎行顺序键自由调整
+    // 本地翻译（端侧内置模型）：生效中即出现在免费通道之后，排序经引擎行顺序键自由调整
     if (OFFLINE_FEATURE_ENABLED && settingsStore.isOfflineActive()) {
       const offline = EngineRegistry.byId(OFFLINE_ENGINE_ID);
       infos.push({
         id: OFFLINE_ENGINE_ID,
-        label: offline !== undefined ? offline.label : '离线翻译',
+        label: offline !== undefined ? offline.label : '本地翻译',
         isAI: false,
         closable: true,
         sortable: true

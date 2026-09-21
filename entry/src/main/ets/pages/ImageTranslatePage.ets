@@ -218,7 +218,12 @@ export struct ImageTranslatePage {
       this.imgResult = result.text;
       this.imgDetectedFrom = result.detectedFrom ?? '';
       const pair = TranslateUseCase.describePair(result.detectedFrom ?? AUTO_DETECT, this.imgToLang);
-      this.imgResultMeta = this.engineLabel(this.imgEngineId) + ' · ' + pair;
+      // 元信息显示实际执行的引擎（断网自动切换后与所选引擎可能不同）
+      const actual = EngineRegistry.byId(result.providerId);
+      this.imgResultMeta = (actual !== undefined ? actual.label : this.engineLabel(this.imgEngineId)) + ' · ' + pair;
+      if (result.providerId !== this.imgEngineId) {
+        this.toast('当前无网络，已自动切换至本地翻译');
+      }
     } catch (e) {
       if (seq !== this.imgRunSeq) {
         return;
@@ -302,7 +307,7 @@ export struct ImageTranslatePage {
   private async disableService(id: string): Promise<void> {
     const adapter = EngineRegistry.byId(id);
     if (id === OFFLINE_ENGINE_ID) {
-      // 离线翻译：× = 关总开关，可在「离线翻译」管理页重新开启
+      // 本地翻译：× = 关总开关，可在「本地翻译」管理页重新开启
       await settingsStore.setOfflineEnabled(false);
     } else if (EngineRegistry.isBuiltin(id)) {
       // 引擎行 × = 停用：保留在「翻译服务」管理页（已添加），仅从引擎行/聚合隐藏
@@ -317,7 +322,7 @@ export struct ImageTranslatePage {
     if (!ids.includes(this.imgEngineId)) {
       this.imgEngineId = ids.length > 0 ? ids[0] : 'edge';
     }
-    const hint = id === OFFLINE_ENGINE_ID ? '可在「离线翻译」页重新启用' : '可在「翻译服务」管理页重新启用或删除';
+    const hint = id === OFFLINE_ENGINE_ID ? '可在「本地翻译」页重新启用' : '可在「翻译服务」管理页重新启用或删除';
     this.toast('已停用 ' + (adapter !== undefined ? adapter.label : id) + '，' + hint);
   }
 

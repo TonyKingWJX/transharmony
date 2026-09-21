@@ -204,9 +204,9 @@ export struct AddProviderPanel {
             }, (p: ProviderDef) => p.id)
           }
 
-          // 离线翻译：端侧内置模型，未添加时显示（添加动作 = 加入引擎行并开总开关）
+          // 本地翻译：端侧内置模型，未添加时显示（添加动作 = 加入引擎行并开总开关）
           if (this.offlinePending) {
-            this.panelLabel('离线翻译')
+            this.panelLabel('本地翻译')
             this.freeAddRow(OFFLINE_PROVIDER)
           }
 

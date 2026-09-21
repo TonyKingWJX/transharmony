@@ -4,6 +4,8 @@ import { window } from '@kit.ArkUI';
 import { TranslateUseCase } from '../services/TranslateUseCase';
 import { settingsStore } from '../services/SettingsStore';
 import { devLogStore, PLUGIN_LOG_TEXT_KEY } from '../services/DevLogStore';
+import { OfflineTranslator } from '../services/OfflineTranslator';
+import { NmtBridge } from '../services/NmtBridge';
 import { Ux } from '../common/Ux';
 import pluginHost from 'libpluginhost.so';
 
@@ -65,6 +67,8 @@ export default class EntryAbility extends UIAbility {
     } catch (e) {
       hilog.warn(DOMAIN, TAG, 'errorManager register failed: %{public}s', 'ignored');
     }
+    // 离线翻译引擎上下文注入（仅登记，不加载模型、无启动开销）
+    OfflineTranslator.init(this.context);
     TranslateUseCase.bootstrap(this.context).then((): void => {
       // 应用持久化的深色模式偏好（'system' | 'light' | 'dark'）
       const mode = settingsStore.getColorModePref();
@@ -138,5 +142,7 @@ export default class EntryAbility extends UIAbility {
     hilog.info(DOMAIN, TAG, '%{public}s', 'EntryAbility onBackground');
     // 退后台立即落盘，防止日志随进程被杀丢失
     devLogStore.flush();
+    // 退后台立刻释放本地翻译模型内存（回前台首次翻译自动重载，多 1~3 秒）
+    NmtBridge.releaseNow();
   }
 }

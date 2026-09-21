@@ -13,6 +13,16 @@ oh_modules/
 /.appanalyzer/
 .DS_Store
 
+# 离线翻译构建流水线（tools/offline：源码克隆/模型/便携Python/构建产物均不入库，
+# 用 run-pipeline.sh + build-ohos.sh 一键重建；编译产物 .so 在 cpp/prebuilt/ 正常入库）
+tools/offline/downloads/
+tools/offline/python/
+tools/offline/src/
+tools/offline/build/
+tools/offline/models/
+# 模型包如手动装入 rawfile（体积大），不入库
+entry/src/main/resources/rawfile/offline/
+
 # 本地第三方调试插件与构建缓存（不入库）
 tools/bobplug/
 .cache/

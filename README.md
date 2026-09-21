@@ -8,7 +8,7 @@
 |---|---|---|---|
 | ![我的](docs/screenshots/settings.jpg) | ![添加服务商·传统引擎](docs/screenshots/providers-traditional.jpg) | ![添加服务商·AI 引擎](docs/screenshots/providers-ai.jpg) | ![插件服务](docs/screenshots/plugins.jpg) |
 
-鸿蒙（HarmonyOS NEXT）原生翻译应用：**基础翻译永久免费、无广告**，多引擎即切即比，支持 BYOK 接入 AI 大模型与插件生态，数据全部留在本机。
+鸿蒙（HarmonyOS NEXT）原生翻译应用：**基础翻译永久免费、无广告**，多引擎即切即比，支持**端侧离线翻译**、BYOK 接入 AI 大模型与插件生态，数据全部留在本机。
 
 - 免费通道开箱即翻，无需注册任何账号
 - 传统引擎 / AI 大模型 / 插件三类服务统一管理，聚合并发翻译
@@ -21,6 +21,7 @@
 - 免费通道开箱即翻：微软 Bing（默认引擎）、有道，无需配置
 - BYOK 传统引擎：腾讯云、阿里云、Azure、百度翻译、彩云、小牛、有道智云
 - AI 大模型（BYOK）：OpenAI 兼容（DeepSeek / GLM / 通义 / Kimi / 小米 MiMo / OpenAI 官方及任意兼容服务）+ Anthropic 协议，流式输出逐字显示，自动获取模型列表，支持自定义翻译 Prompt
+- 本地翻译（离线）：内置中英本地包（专用模型，亚秒级）；多语本地包按需安装，与日 / 韩 / 法 / 德 / 西 / 俄 / 泰 / 越 / 印尼语互译；断网自动切换、联网自动切回，首次启动自动解压模型包，译文不出设备（模型基于 OPUS-MT / M2M100，CC-BY-4.0）
 - 语音输入：识别可暂停/继续，识别完成自动翻译
 - 图片翻译：拍照 / 相册取图，系统端侧 / 云端 / 插件 OCR 识别后翻译，照片默认用后即焚
 - 译文朗读：系统 TTS、云端 TTS 或插件 TTS，支持暂停 / 继续
@@ -50,6 +51,7 @@
 | 免费通道 | 微软 Bing（默认）、有道 | 开箱即翻，无需配置 |
 | 传统引擎（BYOK） | 腾讯云、阿里云、Azure、百度、彩云、小牛、有道智云 | 填入自己的凭证，密钥加密存储本机 |
 | AI 大模型（BYOK） | DeepSeek、GLM、通义、Kimi、小米 MiMo、OpenAI 官方、Anthropic 及任意 OpenAI 兼容服务 | 流式输出，自定义模型与 Prompt |
+| 本地翻译（离线） | 中英本地包（内置）、多语本地包（按需安装） | 无需联网，模型不出设备，断网自动切换 |
 | 云端语音 TTS（BYOK） | 小米 MiMo、OpenAI 官方、OpenAI 兼容、Anthropic 兼容 | 朗读译文，暂停/继续 |
 | 云端文字识别 OCR（BYOK） | 腾讯 OCR、百度 OCR、AI 视觉大模型 | 拍照翻译识别图片文字 |
 | 插件 | Bob / Manggo 兼容插件包 | 社区插件包导入即用，翻译 / OCR / TTS |
@@ -59,6 +61,8 @@
 前往 [Releases](https://github.com/TonyKingWJX/transharmony/releases) 下载 `.hap` 安装包（兼容 HarmonyOS 6.1.1 及以上）。
 
 > 未签名包需自行签名后安装；正式上架华为应用市场的时间请关注 Release 页面。
+>
+> v1.0.6 起安装包内置端侧离线翻译模型，体积较大（约 675 MB），下载安装请耐心等待。
 
 ## 从源码构建
 
@@ -71,29 +75,31 @@
 
 使用 BYOK 引擎时，在「我的 → 翻译服务」中填入对应服务商凭证即可；免费通道与插件无需任何配置。
 
+> 离线翻译模型包体积大（中英包约 158 MB、多语包约 450 MB），不入仓库。需要离线功能时，构建前按 [tools/offline/README.md](tools/offline/README.md) 生成并安装模型（`bash install-model.sh rawfile` 后重新构建）；未安装模型不影响其余功能。离线推理目前仅支持 arm64 真机。
+
 ## 工程结构
 
 ```
 ├── AppScope/                        # 应用级配置（bundleName、应用名、图标）
 ├── docs/                            # 引擎调研、UI 设计稿、截图
-├── tools/                           # 开发调试用 mock 插件
+├── tools/                           # 开发调试用 mock 插件、离线模型构建流水线（tools/offline）
 └── entry/src/main/
-    ├── cpp/                         # 插件沙盒运行时（JSVM 宿主：Bob shim / Manggo bootstrap）
+    ├── cpp/                         # 插件沙盒运行时 + 离线翻译引擎（cpp/nmt → libnmt.so，CTranslate2 + SentencePiece）
     ├── module.json5                 # 权限声明（仅网络 + 麦克风）
     └── ets/
         ├── pages/                   # 翻译 / 历史 / 服务商 / 语音与识别服务 / 图片翻译 / 插件等页面
         ├── components/              # 引擎选择器、语言选择器、添加服务商面板
         ├── models/                  # 语言枚举、请求/响应类型
-        ├── services/                # 引擎适配器、云端 TTS/OCR 执行器、插件适配器、存储、备份、敏感词检测
+        ├── services/                # 引擎适配器、本地翻译内核（NmtBridge / OfflineTranslator）、云端 TTS/OCR 执行器、插件适配器、存储、备份、敏感词检测
         └── utils/                   # HTTP 客户端（含 SSE 流式）、签名、编解码工具
 ```
 
-**核心抽象——引擎插件化**：所有翻译服务（传统引擎 / AI / 插件）实现同一 `TranslatorAdapter` 接口，由 `EngineRegistry` 统一注册，`TranslateUseCase` 编排「取凭证 → 调引擎 → 存历史」。新增引擎只需实现接口并注册，UI 零改动。
+**核心抽象——引擎插件化**：所有翻译服务（传统引擎 / AI / 插件 / 本地翻译）实现同一 `TranslatorAdapter` 接口，由 `EngineRegistry` 统一注册，`TranslateUseCase` 编排「取凭证 → 调引擎 → 存历史」。新增引擎只需实现接口并注册，UI 零改动。
 
 ## 隐私说明
 
 - 无账号、无埋点、无自建服务器；历史与配置全部存储在本机
-- 发起翻译时，输入文本仅发送给你选择的服务商 / 插件配置的服务商
+- 发起翻译时，输入文本仅发送给你选择的服务商 / 插件配置的服务商；本地翻译（离线）在本机推理，原文与译文不出设备
 - 服务商密钥经系统关键资产加密存储（Asset Store Kit），卸载即全部删除
 
 完整隐私政策见应用内「我的 → 关于 → 隐私政策」。
