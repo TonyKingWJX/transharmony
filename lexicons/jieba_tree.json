@@ -1,0 +1,910 @@
+{
+  "sha": "67fa2e36e72f69d9134b8a1037b83fbb070b9775",
+  "url": "https://api.github.com/repos/fxsjy/jieba/git/trees/67fa2e36e72f69d9134b8a1037b83fbb070b9775",
+  "tree": [
+    {
+      "path": ".gitattributes",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "412eeda78dc9de1186c2e0e1526764af82ab3431",
+      "size": 483,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/412eeda78dc9de1186c2e0e1526764af82ab3431"
+    },
+    {
+      "path": ".gitignore",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e36fabcce14d7d75dba669f218bac8ae44cd9b6f",
+      "size": 2055,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/e36fabcce14d7d75dba669f218bac8ae44cd9b6f"
+    },
+    {
+      "path": "Changelog",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b2c098fde491df8cc2cc656f60e578906a3d810b",
+      "size": 7600,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/b2c098fde491df8cc2cc656f60e578906a3d810b"
+    },
+    {
+      "path": "LICENSE",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9d7e66b431461c785329a1b52199d4207daefacc",
+      "size": 1075,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/9d7e66b431461c785329a1b52199d4207daefacc"
+    },
+    {
+      "path": "MANIFEST.in",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "344e2f0e937699805d41e854c694a05cf6c5241a",
+      "size": 32,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/344e2f0e937699805d41e854c694a05cf6c5241a"
+    },
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ee2ed8aac14264134918eb5abebdd811a6bd63ca",
+      "size": 31879,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/ee2ed8aac14264134918eb5abebdd811a6bd63ca"
+    },
+    {
+      "path": "extra_dict",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "ca84ea3bac20f38b662623aaa9f893073026dfcd",
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/trees/ca84ea3bac20f38b662623aaa9f893073026dfcd"
+    },
+    {
+      "path": "extra_dict/dict.txt.big",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8e3b88ebbc8c42af1f3157f54b7d001c243d672d",
+      "size": 8583143,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/8e3b88ebbc8c42af1f3157f54b7d001c243d672d"
+    },
+    {
+      "path": "extra_dict/dict.txt.small",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cd9b4b9b18dcba258dfacd53fb0883b04dd6a5c9",
+      "size": 1552161,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/cd9b4b9b18dcba258dfacd53fb0883b04dd6a5c9"
+    },
+    {
+      "path": "extra_dict/idf.txt.big",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d06545a8db74087d5f7a25761170bdb646209966",
+      "size": 4086745,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/d06545a8db74087d5f7a25761170bdb646209966"
+    },
+    {
+      "path": "extra_dict/stop_words.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1cf8259aff006742e695e4ab7c6bdd0cafa43045",
+      "size": 222,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/1cf8259aff006742e695e4ab7c6bdd0cafa43045"
+    },
+    {
+      "path": "jieba",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "322c3f48e555f7d446c4a1673fd4a1363c3eab7b",
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/trees/322c3f48e555f7d446c4a1673fd4a1363c3eab7b"
+    },
+    {
+      "path": "jieba/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "90f0bcd55ff7042835da8067d5519bb9e5cd7ec5",
+      "size": 19809,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/90f0bcd55ff7042835da8067d5519bb9e5cd7ec5"
+    },
+    {
+      "path": "jieba/__main__.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2467ef485bbd98160db5463fc8df6b48d1a17118",
+      "size": 2371,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/2467ef485bbd98160db5463fc8df6b48d1a17118"
+    },
+    {
+      "path": "jieba/_compat.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4ea3f7ac42022fbb0497910983d243b5137bce45",
+      "size": 2785,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/4ea3f7ac42022fbb0497910983d243b5137bce45"
+    },
+    {
+      "path": "jieba/analyse",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "1470e20508b1721cfc80650444c589f54af2c565",
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/trees/1470e20508b1721cfc80650444c589f54af2c565"
+    },
+    {
+      "path": "jieba/analyse/__init__.py",
+      "mode": "100755",
+      "type": "blob",
+      "sha": "f956ef582f944146204c94b24e01576862f61dfd",
+      "size": 501,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/f956ef582f944146204c94b24e01576862f61dfd"
+    },
+    {
+      "path": "jieba/analyse/analyzer.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "20ccd4ccc87f894985166c188aed334912320db6",
+      "size": 1403,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/20ccd4ccc87f894985166c188aed334912320db6"
+    },
+    {
+      "path": "jieba/analyse/idf.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "94091240511ca29b5a3ca489886b9e3cb89f219a",
+      "size": 6200957,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/94091240511ca29b5a3ca489886b9e3cb89f219a"
+    },
+    {
+      "path": "jieba/analyse/textrank.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "230e2a942c2446304ef8c191d305794672dc23be",
+      "size": 3772,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/230e2a942c2446304ef8c191d305794672dc23be"
+    },
+    {
+      "path": "jieba/analyse/tfidf.py",
+      "mode": "100755",
+      "type": "blob",
+      "sha": "680b889fb64f45285cbcf1e4d7908527c5e90188",
+      "size": 4310,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/680b889fb64f45285cbcf1e4d7908527c5e90188"
+    },
+    {
+      "path": "jieba/dict.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fc6075f64943e1861c420db4da38063de9d8afc5",
+      "size": 5071852,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/fc6075f64943e1861c420db4da38063de9d8afc5"
+    },
+    {
+      "path": "jieba/finalseg",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "12935147ddfa0164c46cde3b9811ebc8524584c3",
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/trees/12935147ddfa0164c46cde3b9811ebc8524584c3"
+    },
+    {
+      "path": "jieba/finalseg/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d7600f77d88c8bcf27f42d87ea693172752f02a2",
+      "size": 2659,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/d7600f77d88c8bcf27f42d87ea693172752f02a2"
+    },
+    {
+      "path": "jieba/finalseg/prob_emit.p",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "87dbaea0e3a1d0ca1fadcef41dc92128294d4bb6",
+      "size": 1275441,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/87dbaea0e3a1d0ca1fadcef41dc92128294d4bb6"
+    },
+    {
+      "path": "jieba/finalseg/prob_emit.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0768368e3a0118c301976df817afdb84f6f60158",
+      "size": 1321732,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/0768368e3a0118c301976df817afdb84f6f60158"
+    },
+    {
+      "path": "jieba/finalseg/prob_start.p",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f0644e26acf305536ef65b08c580272bb40ba6f8",
+      "size": 109,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/f0644e26acf305536ef65b08c580272bb40ba6f8"
+    },
+    {
+      "path": "jieba/finalseg/prob_start.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c0efdd154fe9061c0baef90f563149530f192bf9",
+      "size": 93,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/c0efdd154fe9061c0baef90f563149530f192bf9"
+    },
+    {
+      "path": "jieba/finalseg/prob_trans.p",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "40f1b20523b93dc589cf7b612663d72a3cc8c72a",
+      "size": 260,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/40f1b20523b93dc589cf7b612663d72a3cc8c72a"
+    },
+    {
+      "path": "jieba/finalseg/prob_trans.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b4a6ae24b68a165d7768a0718a9178079b8d9644",
+      "size": 241,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/b4a6ae24b68a165d7768a0718a9178079b8d9644"
+    },
+    {
+      "path": "jieba/lac_small",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "5dd14fe86e3ff89d5448c0432a16a145ff616876",
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/trees/5dd14fe86e3ff89d5448c0432a16a145ff616876"
+    },
+    {
+      "path": "jieba/lac_small/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "size": 0,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "jieba/lac_small/creator.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5f3c1c1908a2dd8e6f334866c8bc2ed841c68cd6",
+      "size": 1476,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/5f3c1c1908a2dd8e6f334866c8bc2ed841c68cd6"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "233cf88d6c981d1aa42208e39ec6ce20b426072d",
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/trees/233cf88d6c981d1aa42208e39ec6ce20b426072d"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/crfw",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4553a7adf3626a262bf1cf0114efee3935f73836",
+      "size": 13478,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/4553a7adf3626a262bf1cf0114efee3935f73836"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/fc_0.b_0",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "645f2ec357edbdb08fb7320df399ae0e9fd14eda",
+      "size": 1561,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/645f2ec357edbdb08fb7320df399ae0e9fd14eda"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/fc_0.w_0",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "da1d384b45fd55413569a4ec59115af29e7d80c5",
+      "size": 196636,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/da1d384b45fd55413569a4ec59115af29e7d80c5"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/fc_1.b_0",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3f687fd143c913ae78724d6b58791561960d7aa4",
+      "size": 1561,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/3f687fd143c913ae78724d6b58791561960d7aa4"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/fc_1.w_0",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f43c9fb5bc51805aa40856966e15a1114d3a5c49",
+      "size": 196636,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/f43c9fb5bc51805aa40856966e15a1114d3a5c49"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/fc_2.b_0",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1b0da6743c5e42f9ecd93a0807d6d89473d45b3f",
+      "size": 1561,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/1b0da6743c5e42f9ecd93a0807d6d89473d45b3f"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/fc_2.w_0",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d8c5d918f8687fab253e8aa3c3d5f4ae4e635482",
+      "size": 393244,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/d8c5d918f8687fab253e8aa3c3d5f4ae4e635482"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/fc_3.b_0",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "eabd2f2f0e5fe94bc45bc5d173f10bf6dc5b2b5c",
+      "size": 1561,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/eabd2f2f0e5fe94bc45bc5d173f10bf6dc5b2b5c"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/fc_3.w_0",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "402f2f3bc2492a91a0e9134860261f43f415db59",
+      "size": 393244,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/402f2f3bc2492a91a0e9134860261f43f415db59"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/fc_4.b_0",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ece01cba2d7c77d9962b9a01a473ee931074a925",
+      "size": 252,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/ece01cba2d7c77d9962b9a01a473ee931074a925"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/fc_4.w_0",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a843c14d9e32bd077369057eb784aaadbea46a2d",
+      "size": 58395,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/a843c14d9e32bd077369057eb784aaadbea46a2d"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/gru_0.b_0",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5999af4307c7f1eb7898295015a2863f1b263876",
+      "size": 1563,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/5999af4307c7f1eb7898295015a2863f1b263876"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/gru_0.w_0",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2fbb6e13463c4e568096feefba31ec6102457d7f",
+      "size": 196636,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/2fbb6e13463c4e568096feefba31ec6102457d7f"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/gru_1.b_0",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7c268b1f215f5fd9b11b23a61c22704fec639028",
+      "size": 1563,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/7c268b1f215f5fd9b11b23a61c22704fec639028"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/gru_1.w_0",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f2a66044e30d556bcdefa2788648c623e61403be",
+      "size": 196636,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/f2a66044e30d556bcdefa2788648c623e61403be"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/gru_2.b_0",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e319ea494b22326b87e010fbe7d3af9a3bf9a4f0",
+      "size": 1563,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/e319ea494b22326b87e010fbe7d3af9a3bf9a4f0"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/gru_2.w_0",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "01733bb5e296ceb0a7a8ff0cada51d36dc735931",
+      "size": 196636,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/01733bb5e296ceb0a7a8ff0cada51d36dc735931"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/gru_3.b_0",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4744638cb56a1937a817cc3c96b3846a51ce32ae",
+      "size": 1563,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/4744638cb56a1937a817cc3c96b3846a51ce32ae"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/gru_3.w_0",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "136dc8227dd9d7f1a6da978cb1a992b6984dfdf7",
+      "size": 196636,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/136dc8227dd9d7f1a6da978cb1a992b6984dfdf7"
+    },
+    {
+      "path": "jieba/lac_small/model_baseline/word_emb",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7b7a9825698b6ea8e56e084989c788842c51a19f",
+      "size": 10721821,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/7b7a9825698b6ea8e56e084989c788842c51a19f"
+    },
+    {
+      "path": "jieba/lac_small/nets.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6d8fb5c5af0f4a4e591f8828856c198e04187ccd",
+      "size": 4371,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/6d8fb5c5af0f4a4e591f8828856c198e04187ccd"
+    },
+    {
+      "path": "jieba/lac_small/predict.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d5226d39e5e20f3d3aa77a2fece45c166f8ea5b4",
+      "size": 2626,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/d5226d39e5e20f3d3aa77a2fece45c166f8ea5b4"
+    },
+    {
+      "path": "jieba/lac_small/reader_small.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a970188aa069cbe6ffa2a620baea93390c20f6dd",
+      "size": 3123,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/a970188aa069cbe6ffa2a620baea93390c20f6dd"
+    },
+    {
+      "path": "jieba/lac_small/tag.dic",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "753fa9670e92b45a9daa54ddcb1e2f06491a792e",
+      "size": 425,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/753fa9670e92b45a9daa54ddcb1e2f06491a792e"
+    },
+    {
+      "path": "jieba/lac_small/utils.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "10efc8dd18eb2d3d98f16f406e838025d984a41e",
+      "size": 4319,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/10efc8dd18eb2d3d98f16f406e838025d984a41e"
+    },
+    {
+      "path": "jieba/lac_small/word.dic",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d0ec32491250c8da85800069e4ca7260c6c3700f",
+      "size": 197910,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/d0ec32491250c8da85800069e4ca7260c6c3700f"
+    },
+    {
+      "path": "jieba/posseg",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "0aec1ab485265702244a515b045a67310ead1e3a",
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/trees/0aec1ab485265702244a515b045a67310ead1e3a"
+    },
+    {
+      "path": "jieba/posseg/__init__.py",
+      "mode": "100755",
+      "type": "blob",
+      "sha": "df47c994acd02d4d766b22306ac572edafea2ce0",
+      "size": 9652,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/df47c994acd02d4d766b22306ac572edafea2ce0"
+    },
+    {
+      "path": "jieba/posseg/char_state_tab.p",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "14bc2c03f7cb5097cd330176cf147e09e009f1ad",
+      "size": 2113902,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/14bc2c03f7cb5097cd330176cf147e09e009f1ad"
+    },
+    {
+      "path": "jieba/posseg/char_state_tab.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "332fdf8cff1f525954baac29581c159f2c1499ff",
+      "size": 1618015,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/332fdf8cff1f525954baac29581c159f2c1499ff"
+    },
+    {
+      "path": "jieba/posseg/prob_emit.p",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ce9d43e3fdc3408e64c17d54a1ecc401caec5f6d",
+      "size": 3231234,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/ce9d43e3fdc3408e64c17d54a1ecc401caec5f6d"
+    },
+    {
+      "path": "jieba/posseg/prob_emit.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "425cee8bffa2eca79a5ba7d85c1af199fb1ba640",
+      "size": 3987090,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/425cee8bffa2eca79a5ba7d85c1af199fb1ba640"
+    },
+    {
+      "path": "jieba/posseg/prob_start.p",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5e6f44a4928a6fd04393904b7ee51af28f5c49e2",
+      "size": 8312,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/5e6f44a4928a6fd04393904b7ee51af28f5c49e2"
+    },
+    {
+      "path": "jieba/posseg/prob_start.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2eef524cff7aa61707816b464039ff0689bea0e8",
+      "size": 7204,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/2eef524cff7aa61707816b464039ff0689bea0e8"
+    },
+    {
+      "path": "jieba/posseg/prob_trans.p",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "805fdda47c0d73443ffab270b1fafbdc0a0d7a34",
+      "size": 141551,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/805fdda47c0d73443ffab270b1fafbdc0a0d7a34"
+    },
+    {
+      "path": "jieba/posseg/prob_trans.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "121c4a21c73d1b7b44af5953dc76b8adc870f705",
+      "size": 247312,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/121c4a21c73d1b7b44af5953dc76b8adc870f705"
+    },
+    {
+      "path": "jieba/posseg/viterbi.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5f0682d2516ac60254fab325fb312fcfd3597e37",
+      "size": 1610,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/5f0682d2516ac60254fab325fb312fcfd3597e37"
+    },
+    {
+      "path": "setup.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f23dd3238209923552b79f0678449fd7693f0c9c",
+      "size": 2563,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/f23dd3238209923552b79f0678449fd7693f0c9c"
+    },
+    {
+      "path": "test",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "fb0e786b59209d9f4469c902341bb6c8dce71c6b",
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/trees/fb0e786b59209d9f4469c902341bb6c8dce71c6b"
+    },
+    {
+      "path": "test/demo.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "49d60ecf94ef34ea7b0dd88483e9910dc958b57c",
+      "size": 2678,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/49d60ecf94ef34ea7b0dd88483e9910dc958b57c"
+    },
+    {
+      "path": "test/extract_tags.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5bfa39f0c55ab30e7eee3833482cadce23a385d5",
+      "size": 528,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/5bfa39f0c55ab30e7eee3833482cadce23a385d5"
+    },
+    {
+      "path": "test/extract_tags_idfpath.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "72aae64a2ce610b535b6fb518fc3adc860003fa6",
+      "size": 594,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/72aae64a2ce610b535b6fb518fc3adc860003fa6"
+    },
+    {
+      "path": "test/extract_tags_stop_words.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c55008ec5564e4ec6ab382bf5785ce1223c6b4c4",
+      "size": 658,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/c55008ec5564e4ec6ab382bf5785ce1223c6b4c4"
+    },
+    {
+      "path": "test/extract_tags_with_weight.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d9918a6940a504247ef163bc263f3d07eb644ef9",
+      "size": 895,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/d9918a6940a504247ef163bc263f3d07eb644ef9"
+    },
+    {
+      "path": "test/extract_topic.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ad8cf24fe7eaa67d2c669b614158159665179f51",
+      "size": 1463,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/ad8cf24fe7eaa67d2c669b614158159665179f51"
+    },
+    {
+      "path": "test/foobar.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "781b909799c0b6f42e82311b0a917b78fecee562",
+      "size": 11,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/781b909799c0b6f42e82311b0a917b78fecee562"
+    },
+    {
+      "path": "test/jieba_test.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3c246cb0d8cd56f7f43a3673fc82bbb52d46729f",
+      "size": 9085,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/3c246cb0d8cd56f7f43a3673fc82bbb52d46729f"
+    },
+    {
+      "path": "test/jiebacmd.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "733f2324fa3fd73593915ee884426da2c6ed3917",
+      "size": 461,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/733f2324fa3fd73593915ee884426da2c6ed3917"
+    },
+    {
+      "path": "test/lyric.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "db2d23bf501e373c1fa15e4d54ab9a10c0b2c59f",
+      "size": 721,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/db2d23bf501e373c1fa15e4d54ab9a10c0b2c59f"
+    },
+    {
+      "path": "test/parallel",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "a460b096e060f0373e06ec91f4ca04350fb30ec7",
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/trees/a460b096e060f0373e06ec91f4ca04350fb30ec7"
+    },
+    {
+      "path": "test/parallel/extract_tags.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "43cf1dcd0019471389c5782ea7f8990631ba8719",
+      "size": 550,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/43cf1dcd0019471389c5782ea7f8990631ba8719"
+    },
+    {
+      "path": "test/parallel/test.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3d97f37ff6f46a4bd9d0ba3a8815aa32a63a4cfe",
+      "size": 4821,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/3d97f37ff6f46a4bd9d0ba3a8815aa32a63a4cfe"
+    },
+    {
+      "path": "test/parallel/test2.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ce749b571860d7e4850902f7460247590bfe093e",
+      "size": 4527,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/ce749b571860d7e4850902f7460247590bfe093e"
+    },
+    {
+      "path": "test/parallel/test_cut_for_search.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f28359640c379272e9878108bf3dfa691d421b6e",
+      "size": 4525,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/f28359640c379272e9878108bf3dfa691d421b6e"
+    },
+    {
+      "path": "test/parallel/test_disable_hmm.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7aa36fabd134ff9aa53e40248096cee576088d8a",
+      "size": 4524,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/7aa36fabd134ff9aa53e40248096cee576088d8a"
+    },
+    {
+      "path": "test/parallel/test_file.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8e06d427ef7953ef51dc6f4d3c3efd80127d5d4d",
+      "size": 348,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/8e06d427ef7953ef51dc6f4d3c3efd80127d5d4d"
+    },
+    {
+      "path": "test/parallel/test_pos.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "149a8723791fcfa1dab67361821c3b40dd0ddf8c",
+      "size": 4862,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/149a8723791fcfa1dab67361821c3b40dd0ddf8c"
+    },
+    {
+      "path": "test/parallel/test_pos_file.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b44bc1e8501bfdf0c39dbca7bd2f359b7296b68b",
+      "size": 417,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/b44bc1e8501bfdf0c39dbca7bd2f359b7296b68b"
+    },
+    {
+      "path": "test/test.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6653136a825f3637f61026d36cfcbafd8d95a86b",
+      "size": 5089,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/6653136a825f3637f61026d36cfcbafd8d95a86b"
+    },
+    {
+      "path": "test/test.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cbffc45b8d40f5251fa1ff2f51702d67d1d3e4ec",
+      "size": 118,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/cbffc45b8d40f5251fa1ff2f51702d67d1d3e4ec"
+    },
+    {
+      "path": "test/test_bug.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0c5a8e64cdd3233fa6cf6c6e0666b6351115cf9a",
+      "size": 199,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/0c5a8e64cdd3233fa6cf6c6e0666b6351115cf9a"
+    },
+    {
+      "path": "test/test_change_dictpath.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "996927200bb578a81ac722511bede02311084da3",
+      "size": 873,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/996927200bb578a81ac722511bede02311084da3"
+    },
+    {
+      "path": "test/test_cut_for_search.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "db8e9e53923a74734771e98efb45575497dbc88e",
+      "size": 4804,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/db8e9e53923a74734771e98efb45575497dbc88e"
+    },
+    {
+      "path": "test/test_cutall.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "28499d80ab1e6d27405fdc1ee5ef6dd9759549ac",
+      "size": 4990,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/28499d80ab1e6d27405fdc1ee5ef6dd9759549ac"
+    },
+    {
+      "path": "test/test_file.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f33d81e6ef14374dfda3e104374049f1595add99",
+      "size": 383,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/f33d81e6ef14374dfda3e104374049f1595add99"
+    },
+    {
+      "path": "test/test_lock.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b7fcc9720137d4f77ab895c4f868c1302751c726",
+      "size": 1113,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/b7fcc9720137d4f77ab895c4f868c1302751c726"
+    },
+    {
+      "path": "test/test_multithread.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0d696316c699bed17814b1aab9ad0c5023053998",
+      "size": 830,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/0d696316c699bed17814b1aab9ad0c5023053998"
+    },
+    {
+      "path": "test/test_no_hmm.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "263e3fae872906d752bdcac70d6c76b51f665a5b",
+      "size": 4983,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/263e3fae872906d752bdcac70d6c76b51f665a5b"
+    },
+    {
+      "path": "test/test_paddle.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6003dea32307b95417aff9f18054aa5faed3f62c",
+      "size": 5127,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/6003dea32307b95417aff9f18054aa5faed3f62c"
+    },
+    {
+      "path": "test/test_paddle_postag.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c7d083c80e72848e62438505b944704ff9dbf5b9",
+      "size": 5076,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/c7d083c80e72848e62438505b944704ff9dbf5b9"
+    },
+    {
+      "path": "test/test_pos.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9f1682b21ab66d5de3bac192c86258377208e73e",
+      "size": 4861,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/9f1682b21ab66d5de3bac192c86258377208e73e"
+    },
+    {
+      "path": "test/test_pos_file.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "80ea8b6bf4470a66ac9c1ac030de0bf5154a45e9",
+      "size": 403,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/80ea8b6bf4470a66ac9c1ac030de0bf5154a45e9"
+    },
+    {
+      "path": "test/test_pos_no_hmm.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2dd555a08e8ab98c256c1cbe2ad28e10ada220f5",
+      "size": 4872,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/2dd555a08e8ab98c256c1cbe2ad28e10ada220f5"
+    },
+    {
+      "path": "test/test_tokenize.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5e75820bf50a18c144e78dc4a9865deb722969bc",
+      "size": 5534,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/5e75820bf50a18c144e78dc4a9865deb722969bc"
+    },
+    {
+      "path": "test/test_tokenize_no_hmm.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c6177311c6abd5daed88501cfc9d901e5eaa4ba2",
+      "size": 5544,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/c6177311c6abd5daed88501cfc9d901e5eaa4ba2"
+    },
+    {
+      "path": "test/test_userdict.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4f3f9050f1620c36a669885a2663cd425db7b8de",
+      "size": 1393,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/4f3f9050f1620c36a669885a2663cd425db7b8de"
+    },
+    {
+      "path": "test/test_whoosh.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "615f5b18da2dbacd4553f5928a3c6388218a87c8",
+      "size": 1743,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/615f5b18da2dbacd4553f5928a3c6388218a87c8"
+    },
+    {
+      "path": "test/test_whoosh_file.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6ff14fdc6eb9e198bdadd70d59b51d315c91e906",
+      "size": 1089,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/6ff14fdc6eb9e198bdadd70d59b51d315c91e906"
+    },
+    {
+      "path": "test/test_whoosh_file_read.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "599652625b4b062989cf09599e1701b5fb7c61d5",
+      "size": 826,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/599652625b4b062989cf09599e1701b5fb7c61d5"
+    },
+    {
+      "path": "test/userdict.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2ca2801505ac574fe4e9190edbd94497d33c76cf",
+      "size": 151,
+      "url": "https://api.github.com/repos/fxsjy/jieba/git/blobs/2ca2801505ac574fe4e9190edbd94497d33c76cf"
+    }
+  ],
+  "truncated": false
+}

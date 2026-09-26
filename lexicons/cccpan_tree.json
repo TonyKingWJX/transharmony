@@ -1,0 +1,157 @@
+{
+  "sha": "c7abcbf7fce7b2cb522dd4e66e4a2ebd054338c2",
+  "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/trees/c7abcbf7fce7b2cb522dd4e66e4a2ebd054338c2",
+  "tree": [
+    {
+      "path": ".env.example",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b6dea87adf55a8f9b4380de96bdf5e8067f81464",
+      "size": 340,
+      "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/blobs/b6dea87adf55a8f9b4380de96bdf5e8067f81464"
+    },
+    {
+      "path": ".gitignore",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b59e1a6fc6bb20caff8891e253c43148455bbb80",
+      "size": 44,
+      "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/blobs/b59e1a6fc6bb20caff8891e253c43148455bbb80"
+    },
+    {
+      "path": "CODE_OF_CONDUCT.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e3ece26aaaaec3b8e94a0872a856e47466df75e3",
+      "size": 539,
+      "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/blobs/e3ece26aaaaec3b8e94a0872a856e47466df75e3"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "951b4e767fccf3b4d77d9d6ffe207efa46601680",
+      "size": 624,
+      "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/blobs/951b4e767fccf3b4d77d9d6ffe207efa46601680"
+    },
+    {
+      "path": "LICENSE",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a11c2c57e0a9747ce39192dc1ef502bbe7e2e85d",
+      "size": 1065,
+      "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/blobs/a11c2c57e0a9747ce39192dc1ef502bbe7e2e85d"
+    },
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b571b3d37e06d15f48045f5eb67e1c233275d0cc",
+      "size": 6091,
+      "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/blobs/b571b3d37e06d15f48045f5eb67e1c233275d0cc"
+    },
+    {
+      "path": "README_EN.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5e90f5eafa937227fc396c39b3b2d2a408ccd22d",
+      "size": 4587,
+      "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/blobs/5e90f5eafa937227fc396c39b3b2d2a408ccd22d"
+    },
+    {
+      "path": "SECURITY.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "94a6faf7682ff8a45e20ccdba63f7a1af6599b0d",
+      "size": 458,
+      "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/blobs/94a6faf7682ff8a45e20ccdba63f7a1af6599b0d"
+    },
+    {
+      "path": "docs",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "6159de5827529a4eed3e93944bf78e58ea4bb2de",
+      "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/trees/6159de5827529a4eed3e93944bf78e58ea4bb2de"
+    },
+    {
+      "path": "docs/MCP_CALLING_SPEC.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "820681c3b411dc10e0209177776e87bf818c28a7",
+      "size": 2917,
+      "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/blobs/820681c3b411dc10e0209177776e87bf818c28a7"
+    },
+    {
+      "path": "install.sh",
+      "mode": "100755",
+      "type": "blob",
+      "sha": "1c3a9b0bfb4245532de3fd7851f7bb351f0e07ad",
+      "size": 1136,
+      "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/blobs/1c3a9b0bfb4245532de3fd7851f7bb351f0e07ad"
+    },
+    {
+      "path": "package-lock.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bad649f74cc7989f2816865d5be9be2df104d496",
+      "size": 57828,
+      "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/blobs/bad649f74cc7989f2816865d5be9be2df104d496"
+    },
+    {
+      "path": "package.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1d24ad4a826918500954a976c53981cd69e83aca",
+      "size": 1622,
+      "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/blobs/1d24ad4a826918500954a976c53981cd69e83aca"
+    },
+    {
+      "path": "server.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6743bb6bff51746b3af96947d68aa2bd3cf5dbea",
+      "size": 702,
+      "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/blobs/6743bb6bff51746b3af96947d68aa2bd3cf5dbea"
+    },
+    {
+      "path": "smithery.yaml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3d7bcb715c1bef3c09d3f35ea477c205395ddfcf",
+      "size": 327,
+      "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/blobs/3d7bcb715c1bef3c09d3f35ea477c205395ddfcf"
+    },
+    {
+      "path": "src",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "5d6cc74ff282461d5b12699017c0a46a5d34e5ce",
+      "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/trees/5d6cc74ff282461d5b12699017c0a46a5d34e5ce"
+    },
+    {
+      "path": "src/server.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7c4de560308078a0fd6b760250921f46c88aa5e8",
+      "size": 8201,
+      "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/blobs/7c4de560308078a0fd6b760250921f46c88aa5e8"
+    },
+    {
+      "path": "src/wordscheck-client.ts",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "37ace00d45b85166917db95b31556a58966067c0",
+      "size": 3023,
+      "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/blobs/37ace00d45b85166917db95b31556a58966067c0"
+    },
+    {
+      "path": "tsconfig.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3650c4f1aab546bcea59c186ec7d5c4f708ffeae",
+      "size": 283,
+      "url": "https://api.github.com/repos/CCCpan/chinese-sensitive-words-mcp/git/blobs/3650c4f1aab546bcea59c186ec7d5c4f708ffeae"
+    }
+  ],
+  "truncated": false
+}

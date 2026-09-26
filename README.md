@@ -84,6 +84,7 @@
 ```
 ├── AppScope/                        # 应用级配置（bundleName、应用名、图标）
 ├── docs/                            # 引擎调研、UI 设计稿、截图
+├── lexicons/                        # 敏感词数据源与生成脚本（gen_json.mjs 生成 rawfile/sensitive_words.json，smoke.mjs 校验）
 ├── tools/                           # 开发调试用 mock 插件、离线模型构建流水线（tools/offline）
 └── entry/src/main/
     ├── cpp/                         # 插件沙盒运行时 + 离线翻译引擎（cpp/nmt → libnmt.so，CTranslate2 + SentencePiece）
