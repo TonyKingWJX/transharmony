@@ -34,7 +34,7 @@ import {
 } from '../models/TranslationTypes';
 
 /**
- * 翻译用例编排：从服务列表读取凭证注入引擎 → 敏感词检测 → 调用 → 写历史。
+ * 翻译用例编排：从服务列表读取凭证注入引擎 → 敏感词检测（输入+输出两侧）→ 调用 → 写历史。
  * UI 只调这一个入口，不直接接触 Adapter。
  * 聚合模式：并发调用所有「已启用且已配置」的引擎，逐个回调，失败不影响其他引擎。
  */
@@ -375,6 +375,8 @@ export class TranslateUseCase {
       throw new Error(msg);
     }
     devLogStore.append('info', 'translate', '翻译成功：' + engineName + ' 耗时' + (Date.now() - startTs) + 'ms');
+    // 输出侧拦截：纯外文敏感输入译出的中文结果不会命中输入侧检测，译文须复检
+    await TranslateUseCase.guardSensitive(result.text);
     await TranslateUseCase.saveHistory(text, result, adapter.id, from, to, extra);
     return result;
   }
@@ -451,6 +453,8 @@ export class TranslateUseCase {
         const req: TranslationRequest = { text: text, from: from, to: to, style: style };
         // 单引擎卡死不拖垮聚合：60s 无结果按该引擎失败计，其余引擎与整体流程照常
         const result = await TranslateUseCase.watch(adapter.translate(req), (): number => Date.now(), 0, 60000);
+        // 输出侧拦截：译文命中敏感词按该引擎失败计，错误栏只显示中性提示
+        await TranslateUseCase.guardSensitive(result.text);
         items[idx] = {
           engineId: id,
           label: adapter.label,

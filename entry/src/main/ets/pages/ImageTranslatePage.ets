@@ -72,6 +72,8 @@ export struct ImageTranslatePage {
   /** 面板朗读状态：'' | 'playing' | 'paused' */
   @State imgSpeakInState: string = '';
   @State imgSpeakOutState: string = '';
+  /** 非系统 TTS（云端/插件，均为 AI 合成）播放中的通道；'' = 未在播放。用于展示 AI 合成标识 */
+  @StorageProp('ttsAiChannel') ttsAiChannel: string = '';
   /** 半模态面板显示状态（bindSheet $$ 双向绑定） */
   @State isShow: boolean = false;
   /** 添加服务商面板显示状态（打开时收起半模态，避免层级遮挡） */
@@ -797,6 +799,11 @@ export struct ImageTranslatePage {
             }
             .width('100%')
             .margin({ top: 8 })
+
+            // 非系统语音服务（AI 合成）播放中：原文区标识
+            if (this.ttsAiChannel === 'ocr_input') {
+              this.aiTtsHint()
+            }
           }
           .width('100%')
           .padding(14)
@@ -861,6 +868,11 @@ export struct ImageTranslatePage {
             }
             .width('100%')
             .margin({ top: 12 })
+
+            // 非系统语音服务（AI 合成）播放中：译文区标识
+            if (this.ttsAiChannel === 'ocr_result') {
+              this.aiTtsHint()
+            }
           }
           .width('100%')
           .padding(14)
@@ -926,6 +938,22 @@ export struct ImageTranslatePage {
     .onClick(() => {
       onTap();
     })
+  }
+
+  /** AI 合成语音标识（合规）：云端/插件 TTS 播放期间，在对应朗读按钮下方展示 */
+  @Builder
+  aiTtsHint() {
+    Row({ space: 4 }) {
+      SymbolGlyph($r('sys.symbol.AI'))
+        .fontSize(10)
+        .fontColor([$r('app.color.brand')])
+      Text('本段语音由AI合成')
+        .fontSize(10)
+        .fontColor($r('app.color.brand'))
+    }
+    .width('100%')
+    .margin({ top: 6 })
+    .alignItems(VerticalAlign.Center)
   }
 
   /** 面板原文朗读按钮：播放中=「暂停」/ 暂停中=「继续」/ 语言不支持=置灰「不支持」 */

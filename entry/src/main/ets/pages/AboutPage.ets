@@ -15,12 +15,12 @@ import { pasteboard } from '@kit.BasicServicesKit';
 import { settingsStore } from '../services/SettingsStore';
 import { devLogStore } from '../services/DevLogStore';
 
-export const APP_VERSION: string = 'v1.0.6';
+export const APP_VERSION: string = 'v1.0.7';
 
 /** 开发者/运营者名称：须与 AppGallery Connect 上提交的开发者名称保持一致（审核要求） */
 export const DEVELOPER_NAME: string = '鸿译开发团队';
-/** 隐私政策生效日期 */
-const POLICY_EFFECTIVE_DATE: string = '2026年09月11日';
+/** 隐私政策生效日期（2026-09-25 新增「华为账号信息」可选功能条款） */
+const POLICY_EFFECTIVE_DATE: string = '2026年09月25日';
 
 interface UpdateEntry {
   version: string;
@@ -31,9 +31,22 @@ interface UpdateEntry {
 
 const UPDATE_LOG: UpdateEntry[] = [
   {
+    version: 'v1.0.7',
+    date: '2026-09-25',
+    current: true,
+    items: [
+      '新增「账号」：支持华为账号授权登录，信息仅存本机',
+      '文字朗读需登录华为账号后使用（实名合规要求）：首次朗读时弹窗引导，登录后系统/云端/插件朗读全部可用',
+      '新增内容安全检测：翻译与朗读内容均经安全检测，受限内容将拦截并提示（在线、离线、拍照翻译全覆盖）',
+      '内容检测引擎轻量化重构：内存占用降低约 90%，首次翻译响应更快',
+      '断网自动切换本地翻译时，引擎选择状态同步高亮',
+      '多项体验优化与问题修复'
+    ]
+  },
+  {
     version: 'v1.0.6',
     date: '2026-09-19',
-    current: true,
+    current: false,
     items: [
       '新增「本地翻译」：内置本地翻译包，无需联网即可翻译，译文不出设备',
       '中英本地包：中英互译专用模型，出结果更快',
@@ -165,7 +178,7 @@ const PRIVACY_SECTIONS: PrivacySection[] = [
     title: '一、我们如何收集和使用您的个人信息',
     paras: [
       {
-        text: '我们仅为实现翻译及相关功能处理您的个人信息，遵循合法、正当、必要与最小化原则。本应用无需注册或登录，不收集您的手机号码、位置信息、通讯录、软件安装列表等与功能无关的个人信息。',
+        text: '我们仅为实现翻译及相关功能处理您的个人信息，遵循合法、正当、必要与最小化原则。本应用无需注册即可使用全部翻译功能，不收集您的手机号码、位置信息、通讯录、软件安装列表等与功能无关的个人信息。',
         sensitive: false
       },
       {
@@ -199,6 +212,10 @@ const PRIVACY_SECTIONS: PrivacySection[] = [
       {
         text: '（八）用户反馈交流。当您加入用户群或通过应用市场评论区反馈时，您主动提供的信息（如截图、问题描述）由对应平台按其规则处理，本应用不主动收集。',
         sensitive: false
+      },
+      {
+        text: '（九）华为账号信息（可选功能）。当您在「我的 > 账号」中主动登录华为账号时，本应用通过华为账号授权获取您的昵称、头像链接与匿名用户标识（OpenID），仅用于在本机展示账号信息，不会获取您的手机号、姓名、身份证号等实名信息；文字朗读功能的实名门槛由华为账号侧完成校验。上述信息仅保存在本机、不上传任何服务器；您可以随时在「账号」页面解除授权，本机信息将一并删除。',
+        sensitive: true
       }
     ]
   },

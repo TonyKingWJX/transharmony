@@ -11,8 +11,33 @@ import { SpeechPlayback, PluginTtsPlayback } from './plugin/PluginTtsPlayback';
 import { TtsEngine } from './TtsEngine';
 import { bobPluginEngine } from './plugin/BobPluginEngine';
 import { splitServiceRef, parseManggoServices, manggoServiceLangs } from './plugin/ManggoTypes';
+import { sensitiveFilter } from './SensitiveFilter';
+import { AccountService } from './AccountService';
 
 const TAG = 'SpeechService';
+
+/** 朗读实名门弹窗文案（法规要求：语音合成属深度合成，须先实名后服务） */
+const TTS_GATE_PROMPT_MSG = '因为法规要求，使用语音合成服务时需要实名认证，您可以登录已经实名的华为账号来认证';
+/** 朗读实名门后续提示文案（首次弹窗后不再弹窗，仅 toast） */
+const TTS_GATE_TOAST_MSG = '请登录已经实名的华为账号';
+
+/**
+ * 朗读实名门槛错误：未登录华为账号时由 speak() 抛出。
+ * mode 'prompt' = 首次（弹引导窗）；'toast' = 已提示过（仅 toast）。
+ * 页面侧统一用 handleTtsGateError（AccountPage.ets）处理。
+ */
+export class TtsGateError extends Error {
+  readonly mode: string;
+
+  constructor(mode: string) {
+    super(mode === 'prompt' ? TTS_GATE_PROMPT_MSG : TTS_GATE_TOAST_MSG);
+    this.mode = mode;
+  }
+}
+
+/** AppStorage 键：非系统 TTS（云端/插件，均为 AI 合成）播放中的通道，'' = 未在播放。
+ *  播放期间界面据此展示「AI 合成」标识（《人工智能生成合成内容标识办法》合规要求） */
+const KEY_AI_TTS_CHANNEL = 'ttsAiChannel';
 
 /**
  * TTS 播放通道（官方 speakOnData 模式）：
@@ -271,6 +296,26 @@ export class SpeechService {
    */
   static async speak(text: string, langTag: string, channel: string,
     onStateChange: () => void): Promise<void> {
+    // 朗读实名门槛（法规要求：语音合成属深度合成，须先实名后服务）：
+    // 系统端侧/云端/插件三条通道均从此入口发出，一处检查全覆盖；
+    // 未登录时抛 TtsGateError，由页面层弹引导窗（首次）或 toast（已提示过）。
+    // 放在最前：未登录不发起合成、不触发敏感词检测；内存缓存读取为纳秒级。
+    const gateCtx = SpeechService.appCtx;
+    if (gateCtx === null || !AccountService.isLoggedIn(gateCtx)) {
+      const prompted = gateCtx === null ? true : AccountService.isTtsGatePrompted(gateCtx);
+      if (gateCtx !== null && !prompted) {
+        AccountService.markTtsGatePrompted(gateCtx);
+      }
+      throw new TtsGateError(prompted ? 'toast' : 'prompt');
+    }
+    // 朗读同样过敏感词检测：输入原文、历史原文不经翻译链路，须在此拦截；
+    // 译文已在上游（TranslateUseCase 输出侧）拦截。放在代次递增之前：
+    // 命中被拦时不动正在播放的音频，仅拒绝本次请求
+    try {
+      await sensitiveFilter.guard(text, SpeechService.appCtx !== null ? SpeechService.appCtx : undefined);
+    } catch (e) {
+      throw new Error('内容包含受限词汇，无法朗读');
+    }
     // 作废代次：新 speak 或 stopSpeak（页面退出）都会递增，
     // 合成期间被停止的在途 speak 在音频就绪后直接丢弃，不再播放
     const epoch = ++SpeechService.speakEpoch;
@@ -284,12 +329,17 @@ export class SpeechService {
         throw new Error('应用尚未初始化完成');
       }
       let pb: PluginTtsPlayback;
+      // 播放自然结束时清除 AI 标识态；停止路径统一在 stopSpeakInternal 清除
+      const onDone = (): void => {
+        AppStorage.setOrCreate(KEY_AI_TTS_CHANNEL, '');
+        onStateChange();
+      };
       if (ttsEngineId.indexOf('#') >= 0) {
         pb = await PluginTtsPlayback.speakManggo(SpeechService.appCtx, ttsEngineId, text, langTag,
-          onStateChange);
+          onDone);
       } else {
         pb = await PluginTtsPlayback.speak(SpeechService.appCtx, ttsEngineId.substring('plugin-'.length),
-          text, langTag, onStateChange);
+          text, langTag, onDone);
       }
       if (epoch !== SpeechService.speakEpoch) {
         // 合成期间被停止（页面退出等）：丢弃刚合成的音频，不进入播放
@@ -303,6 +353,7 @@ export class SpeechService {
       }
       SpeechService.playback = pb;
       SpeechService.activeChannel = channel;
+      AppStorage.setOrCreate(KEY_AI_TTS_CHANNEL, channel);
       return;
     }
 
@@ -311,7 +362,11 @@ export class SpeechService {
       if (SpeechService.appCtx === null) {
         throw new Error('应用尚未初始化完成');
       }
-      const cloud = await TtsEngine.speak(SpeechService.appCtx, ttsEngineId, text, onStateChange);
+      const onDone = (): void => {
+        AppStorage.setOrCreate(KEY_AI_TTS_CHANNEL, '');
+        onStateChange();
+      };
+      const cloud = await TtsEngine.speak(SpeechService.appCtx, ttsEngineId, text, onDone);
       if (epoch !== SpeechService.speakEpoch) {
         // 合成期间被停止（页面退出等）：丢弃刚合成的音频，不进入播放
         try {
@@ -324,12 +379,15 @@ export class SpeechService {
       }
       SpeechService.playback = cloud;
       SpeechService.activeChannel = channel;
+      AppStorage.setOrCreate(KEY_AI_TTS_CHANNEL, channel);
       return;
     }
 
     const language = langTag.startsWith('en') ? 'en-US' : 'zh-CN';
     const engine = await SpeechService.ensureTts(language);
 
+    // 系统 TTS 非人工智能合成，不展示 AI 标识
+    AppStorage.setOrCreate(KEY_AI_TTS_CHANNEL, '');
     const pb = new TtsPlayback();
     SpeechService.playback = pb;
     SpeechService.activeChannel = channel;
@@ -417,6 +475,7 @@ export class SpeechService {
     const pb = SpeechService.playback;
     SpeechService.playback = null;
     SpeechService.activeChannel = '';
+    AppStorage.setOrCreate(KEY_AI_TTS_CHANNEL, '');
     if (pb !== null) {
       await pb.stop();
     }

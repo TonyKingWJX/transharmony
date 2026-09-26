@@ -17,6 +17,7 @@ import { historyStore, HistoryItem } from '../services/HistoryStore';
 import { TranslateUseCase, TranslateExtra } from '../services/TranslateUseCase';
 import { EngineRegistry } from '../services/EngineRegistry';
 import { SpeechService } from '../services/SpeechService';
+import { handleTtsGateError } from './AccountPage';
 import { TransImageStore, HistoryImageMeta } from '../utils/TransImageStore';
 
 /** 路由参数：历史记录 id */
@@ -52,6 +53,8 @@ export struct HistoryDetailPage {
   /** 朗读状态：'' | 'playing' | 'paused' */
   @State speakInState: string = '';
   @State speakOutState: string = '';
+  /** 非系统 TTS（云端/插件，均为 AI 合成）播放中的通道；'' = 未在播放。用于展示 AI 合成标识 */
+  @StorageProp('ttsAiChannel') ttsAiChannel: string = '';
   /** 沉浸式避让高度（vp） */
   @StorageProp('ux_navBarH') navBarH: number = 0;
   @StorageProp('ux_statusBarH') statusBarH: number = 0;
@@ -275,6 +278,14 @@ export struct HistoryDetailPage {
       });
     } catch (e) {
       this.speakInState = '';
+      // 朗读实名门槛：未登录华为账号时弹引导窗（首次）或 toast 提示
+      if (handleTtsGateError(e, (): void => {
+        this.pathStack.pushPath({ name: 'AccountPage' });
+      }, (msg: string): void => {
+        this.toast(msg);
+      })) {
+        return;
+      }
       this.toast('朗读启动失败：' + this.errText(e));
     }
   }
@@ -305,6 +316,14 @@ export struct HistoryDetailPage {
       });
     } catch (e) {
       this.speakOutState = '';
+      // 朗读实名门槛：未登录华为账号时弹引导窗（首次）或 toast 提示
+      if (handleTtsGateError(e, (): void => {
+        this.pathStack.pushPath({ name: 'AccountPage' });
+      }, (msg: string): void => {
+        this.toast(msg);
+      })) {
+        return;
+      }
       this.toast('朗读启动失败：' + this.errText(e));
     }
   }
@@ -426,6 +445,11 @@ export struct HistoryDetailPage {
                 }
                 .width('100%')
                 .margin({ top: 8 })
+
+                // 非系统语音服务（AI 合成）播放中：原文区标识
+                if (this.ttsAiChannel === 'history_in') {
+                  this.aiTtsHint()
+                }
               }
               .width('100%')
               .padding(14)
@@ -490,6 +514,11 @@ export struct HistoryDetailPage {
                 }
                 .width('100%')
                 .margin({ top: 12 })
+
+                // 非系统语音服务（AI 合成）播放中：译文区标识
+                if (this.ttsAiChannel === 'history_out') {
+                  this.aiTtsHint()
+                }
               }
               .width('100%')
               .padding(14)
@@ -561,6 +590,22 @@ export struct HistoryDetailPage {
     .onClick(() => {
       onTap();
     })
+  }
+
+  /** AI 合成语音标识（合规）：云端/插件 TTS 播放期间，在对应朗读按钮下方展示 */
+  @Builder
+  aiTtsHint() {
+    Row({ space: 4 }) {
+      SymbolGlyph($r('sys.symbol.AI'))
+        .fontSize(10)
+        .fontColor([$r('app.color.brand')])
+      Text('本段语音由AI合成')
+        .fontSize(10)
+        .fontColor($r('app.color.brand'))
+    }
+    .width('100%')
+    .margin({ top: 6 })
+    .alignItems(VerticalAlign.Center)
   }
 
   /** 原文朗读按钮：播放中=「暂停」/ 暂停中=「继续」/ 语言不支持=置灰「不支持」 */

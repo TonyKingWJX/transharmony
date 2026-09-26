@@ -33,6 +33,7 @@ import { settingsStore } from '../services/SettingsStore';
 import { OFFLINE_ENGINE_ID } from '../services/OfflineTranslator';
 import { NmtBridge, NmtExtractState } from '../services/NmtBridge';
 import { SpeechService } from '../services/SpeechService';
+import { handleTtsGateError } from './AccountPage';
 import { AGGREGATE_ID, EngineSelector, PILL_VERSION_KEY } from '../components/EngineSelector';
 import { LangSelector } from '../components/LangSelector';
 import { AddProviderPanel } from '../components/AddProviderPanel';
@@ -76,6 +77,8 @@ export struct TranslatePageContent {
   /** 输入朗读状态：'' | 'playing' | 'paused'；译文朗读同 */
   @State speakInputState: string = '';
   @State speakResultState: string = '';
+  /** 非系统 TTS（云端/插件，均为 AI 合成）播放中的通道；'' = 未在播放。用于展示 AI 合成标识 */
+  @StorageProp('ttsAiChannel') ttsAiChannel: string = '';
   /** 语音输入暂停态：true 时按钮显示「继续」，点击开新会话接着识别 */
   @State asrPaused: boolean = false;
   @State listening: boolean = false;
@@ -534,6 +537,9 @@ export struct TranslatePageContent {
       const actual = EngineRegistry.byId(result.providerId);
       this.resultMeta = (actual !== undefined ? actual.label + ' · ' : '') + pair;
       if (result.providerId !== this.engineId) {
+        // 无网自动切换：chip 高亮跟随实际执行的引擎。
+        // 仅会话态（不写持久化偏好）——重启后回到用户所选引擎；网络恢复后不自动切回，手动切换优先。
+        this.engineId = result.providerId;
         this.toast('当前无网络，已自动切换至本地翻译');
       }
     } catch (e) {
@@ -669,6 +675,14 @@ export struct TranslatePageContent {
       });
     } catch (e) {
       this.speakInputState = '';
+      // 朗读实名门槛：未登录华为账号时弹引导窗（首次）或 toast 提示
+      if (handleTtsGateError(e, (): void => {
+        this.pathStack.pushPath({ name: 'AccountPage' });
+      }, (msg: string): void => {
+        this.toast(msg);
+      })) {
+        return;
+      }
       this.toast('朗读启动失败：' + this.errText(e));
     }
   }
@@ -700,6 +714,14 @@ export struct TranslatePageContent {
       });
     } catch (e) {
       this.speakResultState = '';
+      // 朗读实名门槛：未登录华为账号时弹引导窗（首次）或 toast 提示
+      if (handleTtsGateError(e, (): void => {
+        this.pathStack.pushPath({ name: 'AccountPage' });
+      }, (msg: string): void => {
+        this.toast(msg);
+      })) {
+        return;
+      }
       this.toast('朗读启动失败：' + this.errText(e));
     }
   }
@@ -1065,6 +1087,22 @@ export struct TranslatePageContent {
   // ---- 单引擎结果卡（常驻：空态 / 加载中 / 已出译文） ----
   // 定义在 resultArea() 之后（文件尾部）
 
+  /** AI 合成语音标识（合规）：云端/插件 TTS 播放期间，在对应朗读按钮下方展示 */
+  @Builder
+  aiTtsHint() {
+    Row({ space: 4 }) {
+      SymbolGlyph($r('sys.symbol.AI'))
+        .fontSize(10)
+        .fontColor([$r('app.color.brand')])
+      Text('本段语音由AI合成')
+        .fontSize(10)
+        .fontColor($r('app.color.brand'))
+    }
+    .width('100%')
+    .margin({ top: 6 })
+    .alignItems(VerticalAlign.Center)
+  }
+
   /** 输入框朗读按钮：播放中=「暂停」/ 暂停中=「继续」/ 语言不支持=置灰「不支持」 */
   @Builder
   speakButton() {
@@ -1288,6 +1326,11 @@ export struct TranslatePageContent {
         .width('100%')
         .margin({ top: 10 })
 
+        // 非系统语音服务（AI 合成）播放中：原文区标识
+        if (this.ttsAiChannel === 'input') {
+          this.aiTtsHint()
+        }
+
         // 原生等待态：Button 内嵌 LoadingProgress（官方加载按钮样式）
         Button() {
           Row({ space: 8 }) {
@@ -1344,6 +1387,11 @@ export struct TranslatePageContent {
         }
         .width('100%')
         .margin({ top: 10 })
+
+        // 非系统语音服务（AI 合成）播放中：原文区标识
+        if (this.ttsAiChannel === 'input') {
+          this.aiTtsHint()
+        }
 
         // 原生等待态：Button 内嵌 LoadingProgress（官方加载按钮样式）
         Button() {
@@ -1708,6 +1756,11 @@ if (this.errMsg.length > 0) {
         }
         .width('100%')
         .margin({ top: 14 })
+
+        // 非系统语音服务（AI 合成）播放中：译文区标识
+        if (this.ttsAiChannel === 'result') {
+          this.aiTtsHint()
+        }
       } else {
         Column({ space: 6 }) {
           SymbolGlyph($r('sys.symbol.doc'))

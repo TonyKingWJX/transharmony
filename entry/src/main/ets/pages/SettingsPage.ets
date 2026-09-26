@@ -18,6 +18,7 @@ import { APP_VERSION } from './AboutPage';
 import { PILL_VERSION_KEY } from '../components/EngineSelector';
 import { PluginInstaller, InstalledPlugin } from '../services/plugin/PluginInstaller';
 import { parseManggoServices } from '../services/plugin/ManggoTypes';
+import { AccountService, HuaweiAccountInfo } from '../services/AccountService';
 
 interface EngineOption {
   id: string;
@@ -56,6 +57,12 @@ export struct SettingsPageContent {
   @State ocrSaveGallery: boolean = false;
   /** 备份/恢复进行中（防重复点击） */
   @State backupBusy: boolean = false;
+  /** 华为账号信息（null = 未登录） */
+  @State account: HuaweiAccountInfo | null = null;
+  /** 用户网络头像加载失败时回退默认头像 */
+  @State accountAvatarFailed: boolean = false;
+  /** 账号状态广播（登录/解除授权后刷新本页展示） */
+  @StorageProp('account_state_version') @Watch('onAccountChanged') accountVersion: number = 0;
   /** 上次备份时间戳（0=从未） */
   @State lastBackupAt: number = 0;
   /** 待恢复的备份文件字节（选文件成功后暂存，输入密码后解密应用） */
@@ -109,7 +116,42 @@ export struct SettingsPageContent {
     this.ttsEngineId = settingsStore.getTtsEngineId();
     this.ocrEngineId = settingsStore.getOcrEngineId();
     this.refreshPluginEngines();
+    this.reloadAccount();
     AppStorage.setOrCreate('pref_to_lang', this.toLang);
+  }
+
+  private onAccountChanged(): void {
+    this.reloadAccount();
+  }
+
+  private reloadAccount(): void {
+    this.account = AccountService.storedInfo(getContext(this) as common.UIAbilityContext);
+    this.accountAvatarFailed = false;
+  }
+
+  /** 头像源：已登录且未加载失败用网络头像，否则默认头像 */
+  private avatarSrc(): string | Resource {
+    const acc = this.account;
+    if (acc !== null && acc.avatarUri.length > 0 && !this.accountAvatarFailed) {
+      return acc.avatarUri;
+    }
+    return $r('app.media.ic_account_default');
+  }
+
+  private accountTitle(): string {
+    const acc = this.account;
+    if (acc === null) {
+      return '未登录';
+    }
+    return acc.nickName.length > 0 ? acc.nickName : '华为账号用户';
+  }
+
+  private accountStatusText(): string {
+    const acc = this.account;
+    if (acc === null) {
+      return '点击登录华为账号';
+    }
+    return '华为账号';
   }
 
   /** 刷新 TTS/OCR 服务选项：本机添加的云端服务实例（已启用）+ 已启用插件服务。
@@ -490,6 +532,56 @@ export struct SettingsPageContent {
         .width('100%')
         .alignItems(HorizontalAlign.Start)
         .padding({ left: 20, right: 20, top: 4, bottom: 10 })
+
+        // ── 账号 ──
+        Column() {
+          this.sectionLabel('账号')
+
+          Column() {
+            Row({ space: 12 }) {
+              Image(this.avatarSrc())
+                .width(42)
+                .height(42)
+                .borderRadius(21)
+                .objectFit(ImageFit.Cover)
+                .backgroundColor($r('app.color.card_bg'))
+                .border({ width: 0.8, color: $r('app.color.divider') })
+                .draggable(false)
+                .copyOption(CopyOptions.None)
+                .onError(() => {
+                  this.accountAvatarFailed = true;
+                })
+              Column({ space: 2 }) {
+                Text(this.accountTitle())
+                  .fontSize(15)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor($r('app.color.font_primary'))
+                Text(this.accountStatusText())
+                  .fontSize(12)
+                  .fontColor($r('app.color.font_tertiary'))
+              }
+              .alignItems(HorizontalAlign.Start)
+              .layoutWeight(1)
+
+              SymbolGlyph($r('sys.symbol.chevron_right'))
+                .fontSize(16)
+                .fontColor([$r('app.color.font_fourth')])
+            }
+            .width('100%')
+            .padding({ top: 11, bottom: 11 })
+            .alignItems(VerticalAlign.Center)
+            .onClick(() => {
+              this.pathStack.pushPath({ name: 'AccountPage' });
+            })
+          }
+          .width('100%')
+          .padding({ left: 14, right: 14 })
+          .borderRadius(16)
+          .backgroundColor($r('app.color.card_bg'))
+          .border({ width: 0.8, color: $r('app.color.divider') })
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
 
         // ── 翻译服务入口 ──
         Column() {

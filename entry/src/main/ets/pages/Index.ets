@@ -15,6 +15,7 @@ import { BuiltinServicesPage } from './BuiltinServicesPage';
 import { OfflineTranslatePage } from './OfflineTranslatePage';
 import { ServiceConfigPage } from './ServiceConfigPage';
 import { PrivacyPage, AboutPage, FeedbackPage } from './AboutPage';
+import { AccountPage } from './AccountPage';
 import { DeveloperPage } from './DeveloperPage';
 import { DevLogPage } from './DevLogPage';
 import { ImageTranslatePage, ImageTransParam } from './ImageTranslatePage';
@@ -47,6 +48,8 @@ function PageMap(name: string, param: object) {
     PrivacyPage()
   } else if (name === 'AboutPage') {
     AboutPage()
+  } else if (name === 'AccountPage') {
+    AccountPage()
   } else if (name === 'FeedbackPage') {
     FeedbackPage()
   } else if (name === 'ImageTranslatePage') {
