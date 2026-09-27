@@ -66,6 +66,20 @@ export class SettingsStore {
     await this.pref.flush();
   }
 
+  // ---- 读值 helper：pref 未就绪（启动时 bootstrap 未完成）时返回默认值而非 undefined ----
+
+  private getStr(key: string, def: string): string {
+    return this.pref === null ? def : this.pref.getSync(key, def) as string;
+  }
+
+  private getBool(key: string, def: boolean): boolean {
+    return this.pref === null ? def : this.pref.getSync(key, def) as boolean;
+  }
+
+  private getNum(key: string, def: number): number {
+    return this.pref === null ? def : this.pref.getSync(key, def) as number;
+  }
+
   /** ASSET 资产别名：th_cred_<serviceId>_<fieldKey> */
   private credAlias(serviceId: string, fieldKey: string): string {
     return serviceId + '_' + fieldKey;
@@ -74,7 +88,7 @@ export class SettingsStore {
   // ---- 服务列表（v0.3 核心模型）----
 
   getServices(): ServiceItem[] {
-    return this.parseList(this.pref?.getSync('services_list', '') as string);
+    return this.parseList(this.getStr('services_list', ''));
   }
 
   /** services_list JSON 解析：非敏感字段直接读，secret 字段从 ASSET 缓存补值（JSON 中不含明文） */
@@ -136,8 +150,8 @@ export class SettingsStore {
    * 序列化服务列表：secret 字段（ConfigField.secret = true）写 ASSET 并从 JSON 剥离，
    * 非敏感字段（baseUrl/model/region 等）落 Preferences；值清空时删除对应资产；
    * 已删除实例的孤儿资产一并清理。
-   * kind：'translate' | 'tts' | 'ocr'——三个列表同构独立存储；孤儿清理只针对本列表，
-   * 另两个列表仍在使用的资产别名必须并入存活集合（否则保存任一列表会误删其他列表的密钥）。
+   * kind：'translate' | 'tts' | 'ocr' | 'asr'——四个列表同构独立存储；孤儿清理只针对本列表，
+   * 其他列表仍在使用的资产别名必须并入存活集合（否则保存任一列表会误删其他列表的密钥）。
    */
   private async serializeList(list: ServiceItem[], kind: string): Promise<SerializedService[]> {
     const arr: SerializedService[] = [];
@@ -198,12 +212,14 @@ export class SettingsStore {
       }
       arr.push(rec);
     }
-    // 已删除实例的孤儿资产清理（只清本列表孤儿；其他两个列表的存活别名先并入）
+    // 已删除实例的孤儿资产清理（只清本列表孤儿；其他三个列表的存活别名先并入）
     const foreign: ServiceItem[][] = kind === 'translate'
-      ? [this.getTtsServices(), this.getOcrServices()]
+      ? [this.getTtsServices(), this.getOcrServices(), this.getAsrServices()]
       : (kind === 'tts'
-        ? [this.getServices(), this.getOcrServices()]
-        : [this.getServices(), this.getTtsServices()]);
+        ? [this.getServices(), this.getOcrServices(), this.getAsrServices()]
+        : (kind === 'ocr'
+          ? [this.getServices(), this.getTtsServices(), this.getAsrServices()]
+          : [this.getServices(), this.getTtsServices(), this.getOcrServices()]));
     for (const items of foreign) {
       this.markForeignAliases(alive, items);
     }
@@ -242,21 +258,22 @@ export class SettingsStore {
   }
 
   /**
-   * 密钥上 ASSET（启动时一次性）：翻译/TTS/OCR 三个服务列表统一处理。
+   * 密钥上 ASSET（启动时一次性）：翻译/TTS/OCR/ASR 四个服务列表统一处理。
    * 各列表 JSON 中仍含明文的 secret 字段（升级/恢复场景）搬入 ASSET 并从 JSON 剥离；
    * JSON 中无明文的（新装机/已迁移）从 ASSET 回填内存缓存。
-   * 缓存必须覆盖全部三个列表——只扫翻译列表时，重启后 OCR/TTS 实例的密钥读不进缓存，
+   * 缓存必须覆盖全部四个列表——只扫翻译列表时，重启后其他列表实例的密钥读不进缓存，
    * parseList 返回空值（表现为密钥丢失），且此后任何一次保存都会把 ASSET 密钥误删。
    */
   private async loadVault(): Promise<void> {
     await this.loadVaultForList('services_list');
     await this.loadVaultForList('tts_services_list');
     await this.loadVaultForList('ocr_services_list');
+    await this.loadVaultForList('asr_services_list');
   }
 
   /** 单个服务列表的密钥迁移与 ASSET 回填（listKey 同时是写回键） */
   private async loadVaultForList(listKey: string): Promise<void> {
-    const raw = this.pref?.getSync(listKey, '') as string;
+    const raw = this.getStr(listKey, '');
     if (raw === undefined || raw.length === 0) {
       return;
     }
@@ -399,7 +416,7 @@ export class SettingsStore {
   // 翻译分组/聚合/引擎注册只读 services_list，OCR/TTS 实例对翻译链路完全不可见。
 
   getTtsServices(): ServiceItem[] {
-    return this.parseList(this.pref?.getSync('tts_services_list', '') as string);
+    return this.parseList(this.getStr('tts_services_list', ''));
   }
 
   async setTtsServices(list: ServiceItem[]): Promise<void> {
@@ -407,14 +424,22 @@ export class SettingsStore {
   }
 
   getOcrServices(): ServiceItem[] {
-    return this.parseList(this.pref?.getSync('ocr_services_list', '') as string);
+    return this.parseList(this.getStr('ocr_services_list', ''));
   }
 
   async setOcrServices(list: ServiceItem[]): Promise<void> {
     await this.put('ocr_services_list', JSON.stringify(await this.serializeList(list, 'ocr')));
   }
 
-  /** 查单个 TTS/OCR 实例（运行时分发用：SpeechService/OcrEngine/TtsEngine） */
+  getAsrServices(): ServiceItem[] {
+    return this.parseList(this.getStr('asr_services_list', ''));
+  }
+
+  async setAsrServices(list: ServiceItem[]): Promise<void> {
+    await this.put('asr_services_list', JSON.stringify(await this.serializeList(list, 'asr')));
+  }
+
+  /** 查单个 TTS/OCR/ASR 实例（运行时分发用：SpeechService/OcrEngine/TtsEngine/AsrEngine） */
   getTtsService(id: string): ServiceItem | undefined {
     return this.getTtsServices().find((s: ServiceItem): boolean => s.id === id);
   }
@@ -423,13 +448,20 @@ export class SettingsStore {
     return this.getOcrServices().find((s: ServiceItem): boolean => s.id === id);
   }
 
-  /** 按列表类别取实例列表：'translate' | 'tts' | 'ocr'（配置页/管理页通用） */
+  getAsrService(id: string): ServiceItem | undefined {
+    return this.getAsrServices().find((s: ServiceItem): boolean => s.id === id);
+  }
+
+  /** 按列表类别取实例列表：'translate' | 'tts' | 'ocr' | 'asr'（配置页/管理页通用） */
   getServiceList(kind: string): ServiceItem[] {
     if (kind === 'tts') {
       return this.getTtsServices();
     }
     if (kind === 'ocr') {
       return this.getOcrServices();
+    }
+    if (kind === 'asr') {
+      return this.getAsrServices();
     }
     return this.getServices();
   }
@@ -439,6 +471,8 @@ export class SettingsStore {
       await this.setTtsServices(list);
     } else if (kind === 'ocr') {
       await this.setOcrServices(list);
+    } else if (kind === 'asr') {
+      await this.setAsrServices(list);
     } else {
       await this.setServices(list);
     }
@@ -453,7 +487,7 @@ export class SettingsStore {
 
   /** 翻译页引擎行 chip 顺序（edge/youdao/服务实例 id），空数组 = 未自定义（按默认顺序展示） */
   getEngineChipOrder(): string[] {
-    const raw = this.pref?.getSync('engine_chip_order', '') as string;
+    const raw = this.getStr('engine_chip_order', '');
     if (raw === undefined || raw.length === 0) {
       return [];
     }
@@ -543,7 +577,7 @@ export class SettingsStore {
   /** 已添加的免费服务商 id（管理页可见；默认空） */
   getBuiltinAdded(): string[] {
     this.ensureBuiltinMigrated();
-    return this.parseStringArray(this.pref?.getSync('builtin_added', '[]') as string)
+    return this.parseStringArray(this.getStr('builtin_added', '[]'))
       .filter((id: string): boolean => SettingsStore.BUILTIN_IDS.includes(id));
   }
 
@@ -558,7 +592,7 @@ export class SettingsStore {
   /** 已启用的免费服务商 id（added 的子集；启用才进引擎行/聚合） */
   getBuiltinEnabled(): string[] {
     this.ensureBuiltinMigrated();
-    return this.parseStringArray(this.pref?.getSync('builtin_enabled', '[]') as string)
+    return this.parseStringArray(this.getStr('builtin_enabled', '[]'))
       .filter((id: string): boolean => SettingsStore.BUILTIN_IDS.includes(id));
   }
 
@@ -578,7 +612,7 @@ export class SettingsStore {
   /** 免费服务商顺序（管理页组内拖拽落盘；传导到聚合顺序与引擎 chip 默认顺序） */
   getBuiltinOrder(): string[] {
     this.ensureBuiltinMigrated();
-    const out = this.parseStringArray(this.pref?.getSync('builtin_order', '') as string)
+    const out = this.parseStringArray(this.getStr('builtin_order', ''))
       .filter((id: string): boolean => SettingsStore.BUILTIN_IDS.includes(id));
     // 兜底补全：顺序表缺失的内置通道按默认顺序追加
     for (const id of SettingsStore.BUILTIN_IDS) {
@@ -598,17 +632,16 @@ export class SettingsStore {
   // enabled=总开关（默认启用：默认引擎即本地翻译）；pack_enabled=「中英离线包」开关（内置包不可删除，只能停用）。
 
   getOfflineAdded(): boolean {
-    return this.pref !== null ? this.pref.getSync('offline_added', false) === true : false;
+    return this.getBool('offline_added', false) === true;
   }
 
   async setOfflineAdded(v: boolean): Promise<void> {
     await this.put('offline_added', v);
   }
 
-  /** 总开关（默认启用）：关闭后离线引擎不进引擎行/聚合（即使语言包在已下载列表中启用）；
-   *  用户显式关闭过（存储值为 false）则保持关闭 */
+  /** 总开关（默认关闭：模型改服务器按需下载，用户在管理页显式启用后才生效） */
   getOfflineEnabled(): boolean {
-    return this.pref !== null ? this.pref.getSync('offline_enabled', true) !== false : true;
+    return this.getBool('offline_enabled', false) === true;
   }
 
   async setOfflineEnabled(v: boolean): Promise<void> {
@@ -617,7 +650,7 @@ export class SettingsStore {
 
   /** 「中英离线包」开关（默认启用：包随应用内置，未动过开关即视为启用） */
   getOfflinePackEnabled(): boolean {
-    return this.pref !== null ? this.pref.getSync('offline_pack_enabled', true) !== false : true;
+    return this.getBool('offline_pack_enabled', true) !== false;
   }
 
   async setOfflinePackEnabled(v: boolean): Promise<void> {
@@ -626,7 +659,7 @@ export class SettingsStore {
 
   /** 「多语本地包」开关（默认启用：包随应用内置，未动过开关即视为启用） */
   getOfflineMultiEnabled(): boolean {
-    return this.pref !== null ? this.pref.getSync('offline_multi_enabled', true) !== false : true;
+    return this.getBool('offline_multi_enabled', true) !== false;
   }
 
   async setOfflineMultiEnabled(v: boolean): Promise<void> {
@@ -635,11 +668,20 @@ export class SettingsStore {
 
   /** 本地翻译包首启解压引导完成标记（解压完成后落盘；未完成时下次启动重弹引导） */
   getNmtOnboardDone(): boolean {
-    return this.pref?.getSync('nmt_onboard_done', '') === '1';
+    return this.getStr('nmt_onboard_done', '') === '1';
   }
 
   setNmtOnboardDone(): Promise<void> {
     return this.put('nmt_onboard_done', '1');
+  }
+
+  /** 自带包时代模型清理标记（一次性：升级首启删除旧沙箱模型，此后不再动） */
+  isNmtModelsMigrated(): boolean {
+    return this.getStr('nmt_models_migrated', '') === '1';
+  }
+
+  setNmtModelsMigrated(): Promise<void> {
+    return this.put('nmt_models_migrated', '1');
   }
 
   /** 离线引擎是否生效中（总开关 + 语言包均开启；added 只影响添加面板展示） */
@@ -647,10 +689,10 @@ export class SettingsStore {
     return this.getOfflineEnabled() && this.getOfflinePackEnabled();
   }
 
-  // ---- 语音服务 TTS / 文字识别 OCR 服务选择 ----
-  // 'system' = 系统服务（默认）；'plugin-<identifier>' = 指定插件
+  // ---- 语音服务 TTS / 文字识别 OCR / 语音识别 ASR 服务选择 ----
+  // 'system' = 系统服务（默认）；'plugin-<identifier>' = 指定插件；实例 id = 云端服务实例
   getTtsEngineId(): string {
-    const v = this.pref?.getSync('tts_engine_id', 'system') as string;
+    const v = this.getStr('tts_engine_id', 'system');
     return v !== undefined && v.length > 0 ? v : 'system';
   }
 
@@ -659,12 +701,21 @@ export class SettingsStore {
   }
 
   getOcrEngineId(): string {
-    const v = this.pref?.getSync('ocr_engine_id', 'system') as string;
+    const v = this.getStr('ocr_engine_id', 'system');
     return v !== undefined && v.length > 0 ? v : 'system';
   }
 
   setOcrEngineId(id: string): Promise<void> {
     return this.put('ocr_engine_id', id);
+  }
+
+  getAsrEngineId(): string {
+    const v = this.getStr('asr_engine_id', 'system');
+    return v !== undefined && v.length > 0 ? v : 'system';
+  }
+
+  setAsrEngineId(id: string): Promise<void> {
+    return this.put('asr_engine_id', id);
   }
 
   /**
@@ -673,11 +724,11 @@ export class SettingsStore {
    * v0.3 首次启动时聚合为服务列表；迁移成功后写迁移标记。
    */
   private migrateLegacy(): void {
-    const done = this.pref?.getSync('services_migrated', false) as boolean;
+    const done = this.getBool('services_migrated', false);
     if (done === true || this.pref === null) {
       return;
     }
-    const get = (k: string): string => this.pref?.getSync(k, '') as string;
+    const get = (k: string): string => this.getStr(k, '');
     const list: ServiceItem[] = [];
     let changed = false;
 
@@ -775,7 +826,7 @@ export class SettingsStore {
   // ---- 默认引擎 ----
   /** 未手动选过引擎时默认「本地翻译」（总开关被显式关闭时回退免费通道微软） */
   getEngineId(): string {
-    const v = this.pref?.getSync('engine_id', '') as string;
+    const v = this.getStr('engine_id', '');
     if (v !== undefined && v.length > 0) {
       return v;
     }
@@ -788,7 +839,7 @@ export class SettingsStore {
 
   // ---- 深色模式（'system' | 'light' | 'dark'）----
   getColorModePref(): string {
-    return this.pref?.getSync('color_mode', 'system') as string;
+    return this.getStr('color_mode', 'system');
   }
 
   setColorModePref(v: string): Promise<void> {
@@ -797,7 +848,7 @@ export class SettingsStore {
 
   // ---- 语言对 ----
   getFromLang(): string {
-    return this.pref?.getSync('from_lang', 'auto') as string;
+    return this.getStr('from_lang', 'auto');
   }
 
   setFromLang(code: string): Promise<void> {
@@ -805,16 +856,33 @@ export class SettingsStore {
   }
 
   getToLang(): string {
-    return this.pref?.getSync('to_lang', 'en') as string;
+    return this.getStr('to_lang', 'en');
   }
 
   setToLang(code: string): Promise<void> {
     return this.put('to_lang', code);
   }
 
+  // ---- 语音翻译页语言对（独立于翻译页记忆） ----
+  getVoiceFromLang(): string {
+    return this.getStr('voice_from_lang', 'auto');
+  }
+
+  setVoiceFromLang(code: string): Promise<void> {
+    return this.put('voice_from_lang', code);
+  }
+
+  getVoiceToLang(): string {
+    return this.getStr('voice_to_lang', 'en');
+  }
+
+  setVoiceToLang(code: string): Promise<void> {
+    return this.put('voice_to_lang', code);
+  }
+
   // ---- 拍照翻译：照片是否保存到系统相册（默认仅临时文件，识别后删除） ----
   getOcrSaveToGallery(): boolean {
-    return this.pref?.getSync('ocr_save_to_gallery', false) as boolean;
+    return this.getBool('ocr_save_to_gallery', false);
   }
 
   setOcrSaveToGallery(v: boolean): Promise<void> {
@@ -823,7 +891,7 @@ export class SettingsStore {
 
   // ---- 开发者模式（关于页连点图标 5 次开启；关闭时入口隐藏、日志系统同步关闭） ----
   getDevMode(): boolean {
-    return this.pref?.getSync('dev_mode', false) as boolean;
+    return this.getBool('dev_mode', false);
   }
 
   setDevMode(v: boolean): Promise<void> {
@@ -833,7 +901,7 @@ export class SettingsStore {
   // ---- 备份与恢复 ----
   /** 上次备份时间戳（0=从未备份）。偏好未初始化/值异常时返回 0，避免上游算出 NaN */
   getLastBackupAt(): number {
-    const v = this.pref !== null ? this.pref.getSync('last_backup_at', 0) : 0;
+    const v = this.getNum('last_backup_at', 0);
     return typeof v === 'number' && isFinite(v) ? v : 0;
   }
 

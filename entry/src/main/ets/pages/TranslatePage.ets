@@ -10,7 +10,7 @@
 import { pasteboard, BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { connection } from '@kit.NetworkKit';
-import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
+import { common } from '@kit.AbilityKit';
 import {
   ChipGroup,
   ChipGroupItemOptions,
@@ -31,7 +31,7 @@ import { EngineRegistry } from '../services/EngineRegistry';
 import { TranslateUseCase } from '../services/TranslateUseCase';
 import { settingsStore } from '../services/SettingsStore';
 import { OFFLINE_ENGINE_ID } from '../services/OfflineTranslator';
-import { NmtBridge, NmtExtractState } from '../services/NmtBridge';
+import { NmtBridge } from '../services/NmtBridge';
 import { SpeechService } from '../services/SpeechService';
 import { handleTtsGateError } from './AccountPage';
 import { AGGREGATE_ID, EngineSelector, PILL_VERSION_KEY } from '../components/EngineSelector';
@@ -51,12 +51,9 @@ export struct TranslatePageContent {
   @State toLang: LangCode = 'en';
   /** 'aggregate' 或具体引擎 id（'edge' | 服务实例 id） */
   @State engineId: string = 'edge';
-  // ---- 首启解压引导（半模态三阶段：ask 决策 / progress 进度 / done 完成） ----
-  @State showOnboard: boolean = false;
-  @State onboardPhase: string = 'progress';
+  // ---- 下载进度（模型从服务器下载：开始/完成各提示一次，进度在「本地翻译」页） ----
   @StorageProp('nmt_extract_state') @Watch('onExtractStateChange') extractStateJson: string = '';
-  /** Index.onPageShow 每次进前台广播一次：驱动引导检测（覆盖首启/回前台/重进应用） */
-  @StorageProp('nmt_onboard_tick') @Watch('onOnboardTick') onboardTick: number = 0;
+  private lastExtractRunning: boolean = false;
   /** 断网自动切换：默认网络监听连接（aboutToAppear 注册、aboutToDisappear 注销） */
   private netConn: connection.NetConnection | null = null;
   /** 断网自动切换：切到本地翻译前的云端引擎（网络恢复时切回） */
@@ -79,9 +76,6 @@ export struct TranslatePageContent {
   @State speakResultState: string = '';
   /** 非系统 TTS（云端/插件，均为 AI 合成）播放中的通道；'' = 未在播放。用于展示 AI 合成标识 */
   @StorageProp('ttsAiChannel') ttsAiChannel: string = '';
-  /** 语音输入暂停态：true 时按钮显示「继续」，点击开新会话接着识别 */
-  @State asrPaused: boolean = false;
-  @State listening: boolean = false;
   @State ocrRunning: boolean = false;
   /** 用户是否明确选择过目标语言（置位后「自动检测」的智能默认不再覆盖目标语言） */
   private toLangTouched: boolean = false;
@@ -149,146 +143,23 @@ export struct TranslatePageContent {
     this.sanitizeLangSelection();
     this.ensureEngineUsable();
     this.registerNetWatcher();
-    this.startOnboardMonitor();
   }
 
-  // ---- 首启解压引导 ----
-
-  private onboardTimer: number = -1;
-  /** 面板是否成功弹出过（未弹出则每秒重试，直到真正挂载） */
-  private onboardPresented: boolean = false;
-  /** 用户主动关闭后面板不再自动弹出（解压继续） */
-  private onboardUserClosed: boolean = false;
-
-  /** 每次进前台/首帧都启动监控：自动开始解压 + 保证面板弹出 */
-  private onOnboardTick(): void {
-    this.startOnboardMonitor();
-  }
-
-  private startOnboardMonitor(): void {
-    if (this.onboardTimer >= 0) {
-      return;
-    }
-    this.onboardTimer = setInterval((): void => {
-      if (settingsStore.getNmtOnboardDone()) {
-        this.stopOnboardMonitor();  // 已完成过（历史会话）：彻底静默
-        return;
-      }
-      const undone = NmtBridge.hasUndonePacks();
-      const running = NmtBridge.extractRunningNow();
-      if (!undone && !running) {
-        this.stopOnboardMonitor();  // 全部就绪且无任务：老用户无感
-        return;
-      }
-      // 自动开始/续跑解压（失败时不自动重试，由面板「重试」触发，避免失败循环）
-      const failed = NmtBridge.parseExtractState(this.extractStateJson).failed;
-      if (undone && !running && !failed) {
-        NmtBridge.startBackgroundExtraction();
-      }
-      // 面板弹出保证：从未成功挂载且用户没主动关过 → 每秒重试
-      if (undone && !this.showOnboard && !this.onboardPresented && !this.onboardUserClosed) {
-        this.showOnboard = true;
-      }
-    }, 1000);
-  }
-
-  private stopOnboardMonitor(): void {
-    if (this.onboardTimer >= 0) {
-      clearInterval(this.onboardTimer);
-      this.onboardTimer = -1;
-    }
-  }
-
-  private onboardState(): NmtExtractState {
-    return NmtBridge.parseExtractState(this.extractStateJson);
-  }
-
-  /** 进度状态变化：running 归零 = 首次解压完成（一生一次）：面板切完成态 + toast 一次 */
+  /** 下载进度变化：开始/完成各提示一次（进度条在「本地翻译」页可见；暂停不算完成） */
   private onExtractStateChange(): void {
     const s = NmtBridge.parseExtractState(this.extractStateJson);
-    if (s.failed || s.running) {
-      return;
+    if (s.running && !this.lastExtractRunning) {
+      this.toast('正在下载本地翻译模型包，可在「本地翻译」页查看进度');
+    } else if (!s.running && this.lastExtractRunning && !s.failed && !s.paused) {
+      this.toast('本地翻译模型包下载完成');
     }
-    if (this.onboardPhase === 'progress' && NmtBridge.extractionAttempted()) {
-      this.onboardPhase = 'done';
-      settingsStore.setNmtOnboardDone();
-      this.toast('本地翻译包解压完成');
-      setTimeout((): void => {
-        this.showOnboard = false;
-        this.stopOnboardMonitor();
-      }, 2000);
-    }
-  }
-
-  /** 首启解压引导半模态（状态展示：需要解压 + 进度 → 完成；解压自动进行，无需选择） */
-  @Builder
-  onboardSheetBuilder() {
-    Column({ space: 14 }) {
-      Text(this.onboardPhase === 'done' ? '本地翻译包解压完成' : '需要解压本地翻译包')
-        .fontSize(17)
-        .fontWeight(FontWeight.Bold)
-        .fontColor($r('app.color.font_primary'))
-        .width('100%')
-
-      if (this.onboardPhase === 'progress') {
-        Text('首次使用前需将内置语言包解压到本机（中→英 76MB · 英→中 76MB · 多语 468MB）。' +
-          '解压自动进行，不影响正常使用；完成后即可离线翻译。')
-          .fontSize(13)
-          .lineHeight(20)
-          .fontColor($r('app.color.font_secondary'))
-          .width('100%')
-        Progress({ value: this.onboardState().overallPct, total: 100, type: ProgressType.Linear })
-          .width('100%')
-          .color($r('app.color.brand'))
-        Text((this.onboardState().failed ? '解压失败' :
-          '正在解压：' + (this.onboardState().packLabel.length > 0 ? this.onboardState().packLabel : '语言包'))
-          + `  ${this.onboardState().overallPct}%`)
-          .fontSize(12)
-          .fontColor($r('app.color.font_secondary'))
-          .width('100%')
-        if (this.onboardState().failed) {
-          Text('失败原因：' + this.onboardState().errMsg)
-            .fontSize(12)
-            .fontColor(Color.Red)
-            .width('100%')
-          Button('重试')
-            .fontSize(14)
-            .fontColor(Color.White)
-            .backgroundColor($r('app.color.brand'))
-            .width('100%')
-            .height(40)
-            .borderRadius(20)
-            .onClick(() => {
-              NmtBridge.startBackgroundExtraction();
-            })
-        }
-      } else {
-        Text('3 个语言包全部就绪，断网也能使用本地翻译。')
-          .fontSize(13)
-          .lineHeight(20)
-          .fontColor($r('app.color.font_secondary'))
-          .width('100%')
-        Button('开始使用')
-          .fontSize(14)
-          .fontColor(Color.White)
-          .backgroundColor($r('app.color.brand'))
-          .width('100%')
-          .height(40)
-          .borderRadius(20)
-          .onClick(() => {
-            this.showOnboard = false;
-          })
-      }
-    }
-    .padding({ left: 20, right: 20, top: 18, bottom: 10 })
-    .width('100%')
+    this.lastExtractRunning = s.running;
   }
 
   /** 自定义弹窗控制器随组件销毁置空（官方建议写法） */
   aboutToDisappear(): void {
     this.imgSourceDialog = null;
     this.unregisterNetWatcher();
-    this.stopOnboardMonitor();
   }
 
   /** 断网自动切换（chip 级）：监听默认网络，断网把所选云端引擎切到本地翻译，恢复后切回 */
@@ -438,17 +309,6 @@ export struct TranslatePageContent {
   /** lg 档及以上（≥840）：平板/三折叠展开 */
   private isLg(): boolean {
     return this.winW >= 840;
-  }
-
-  /** 页面内容限宽（vp）：md 720（双折叠展开）/ lg 960（平板）/ xl 1040（超宽三折叠），sm 不限 */
-  private pageMax(): number {
-    if (this.winW >= 1440) {
-      return 1040;
-    }
-    if (this.isLg()) {
-      return 960;
-    }
-    return this.isMd() ? 720 : 100000;
   }
 
   // ---- 触发 ----
@@ -726,16 +586,12 @@ export struct TranslatePageContent {
     }
   }
 
-  /** 切换语言/引擎/新翻译等场景：终止朗读与识别（自动复位按钮状态） */
+  /** 切换语言/引擎/新翻译等场景：终止朗读（自动复位按钮状态） */
   private stopAllSpeech(): void {
     if (this.speakInputState !== '' || this.speakResultState !== '') {
       SpeechService.stopSpeak();
       this.speakInputState = '';
       this.speakResultState = '';
-    }
-    if (this.listening) {
-      this.listening = false;
-      SpeechService.cancelAsr();
     }
   }
 
@@ -751,60 +607,6 @@ export struct TranslatePageContent {
       return m.length > 0 ? m : String(e);
     }
     return String(e);
-  }
-
-  /** 语音输入：麦克风权限 → ASR 识别（Core Speech Kit，引擎内部录音）。
-   *  收音中点击 = 暂停（finish 当前会话，文本保留）；再点 = 继续开新会话接着识别。
-   *  识别出的文本达到 2 秒无新结果时自动翻译——此处沿用「暂停时翻译」策略：
-   *  用户点暂停视为一句话说完，暂停即触发翻译。 */
-  private async toggleListen(): Promise<void> {
-    if (this.listening) {
-      // 暂停：finish 会话（onComplete 回调里自动翻译已识别文本），按钮进「继续」态
-      this.listening = false;
-      this.asrPaused = true;
-      SpeechService.pauseAsr();
-      return;
-    }
-    if (this.speakInputState !== '' || this.speakResultState !== '') {
-      SpeechService.stopSpeak();
-      this.speakInputState = '';
-      this.speakResultState = '';
-    }
-    const ctx = getContext(this) as common.UIAbilityContext;
-    const atManager = abilityAccessCtrl.createAtManager();
-    const permissions: Array<Permissions> = ['ohos.permission.MICROPHONE'];
-    const grant = await atManager.requestPermissionsFromUser(ctx, permissions);
-    let granted = false;
-    for (const r of grant.authResults) {
-      if (r === 0) {
-        granted = true;
-      }
-    }
-    if (!granted) {
-      this.toast('需要麦克风权限才能语音输入');
-      return;
-    }
-    this.listening = true;
-    this.asrPaused = false;
-    this.toast('请说话，再次点击「暂停」结束');
-    try {
-      await SpeechService.startAsr((text: string): void => {
-        // 中间结果实时回填输入框
-        this.inputText = text;
-        this.smartTarget();
-      }, (errMsg: string): void => {
-        this.listening = false;
-        if (errMsg.length > 0) {
-          this.toast('语音识别失败：' + errMsg);
-        } else if (this.inputText.trim().length > 0) {
-          // 会话结束（含用户点暂停）自动翻译
-          this.runTranslate();
-        }
-      });
-    } catch (e) {
-      this.listening = false;
-      this.toast('语音识别启动失败：' + this.errText(e));
-    }
   }
 
   /** 图片来源选择弹窗（拍照/相册双图标卡片），打开后点卡片进入图片翻译页 */
@@ -989,6 +791,8 @@ export struct TranslatePageContent {
               .alignItems(HorizontalAlign.Start)
             }
             .width('100%')
+            // 撑满内容列剩余高度（内容列 minHeight 100%）：工作台通栏铺满视口，卡片等高拉伸
+            .layoutWeight(1)
           } else {
             this.langCard()
             this.engineRow()
@@ -997,38 +801,23 @@ export struct TranslatePageContent {
             this.resultArea()
           }
         }
-        // 底部避让需 ≥ Index 渐隐层高度（84 + navBarH）；平板等宽屏内容限宽居中
+        // 底部避让需 ≥ Index 渐隐层高度（84 + navBarH）；宽屏通栏放大（官方边距规则：
+        // 左右留白不要太大、同应用内页面边距一致），不再限宽居中
         .padding({ left: 16, right: 16, top: this.isWide() ? 0 : 4, bottom: 96 + this.navBarH })
         .width('100%')
-        .constraintSize({ maxWidth: this.pageMax() })
+        .constraintSize({ minHeight: this.isWide() ? '100%' : 0 })
         }
         .width('100%')
         .layoutWeight(1)
         .scrollable(ScrollDirection.Vertical)
-        // 宽屏且内容不足一屏时：工作台整体在视口垂直居中；窄屏/内容超高时顶对齐可滚动
-        .align(this.isWide() ? Alignment.Center : Alignment.Top)
+        // 顶对齐：工作台由宽屏分支的 layoutWeight 拉伸填满视口，不再垂直居中缩小
+        .align(Alignment.Top)
         .edgeEffect(EdgeEffect.Spring)
         // 官方边缘渐隐（API 14+）：上滑内容在标题区下方 alpha 渐隐溶入，无布局占用
         .fadingEdge(true, { fadingEdgeLength: LengthMetrics.vp(40) })
       }
       .width('100%')
       .height('100%')
-      // 首启解压引导：独立半模态（需要解压+进度 → 完成）；蒙层/返回关闭后解压继续
-      .bindSheet($$this.showOnboard, this.onboardSheetBuilder(), {
-        height: SheetSize.FIT_CONTENT,
-        showClose: false,
-        preferType: SheetType.POPUP,
-        backgroundColor: $r('app.color.card_bg'),
-        onAppear: (): void => {
-          this.onboardPresented = true;  // 成功挂载：停止重试弹出
-        },
-        onDisappear: (): void => {
-          this.onboardPresented = false;
-          if (this.onboardPhase !== 'done') {
-            this.onboardUserClosed = true;  // 用户主动关：本会话不再自动弹出（解压继续）
-          }
-        }
-      })
 
     }
     .width('100%')
@@ -1066,7 +855,7 @@ export struct TranslatePageContent {
   }
 
   /** 主页大标题栏：透明背景与页面同色；重译入口在结果卡，设置走底部页签。
-   *  宽屏与内容区同限宽居中，标题不再贴屏幕左缘 */
+   *  宽屏通栏（与内容区同边距），标题不再单独限宽居中 */
   @Builder
   header() {
     Column({ space: 1 }) {
@@ -1080,7 +869,6 @@ export struct TranslatePageContent {
     }
     .alignItems(HorizontalAlign.Start)
     .width('100%')
-    .constraintSize({ maxWidth: this.pageMax() })
     .padding({ left: 20, right: 20, top: this.statusBarH + (this.isWide() ? 12 : 4), bottom: 10 })
   }
 
@@ -1161,31 +949,6 @@ export struct TranslatePageContent {
     })
   }
 
-  /** 语音按钮：收音中高亮「暂停」；暂停后高亮「继续」（点击接着识别）；空闲「语音」 */
-  @Builder
-  micButton() {
-    Row({ space: 6 }) {
-      SymbolGlyph($r('sys.symbol.mic_fill'))
-        .fontSize(16)
-        .fontColor(this.listening || this.asrPaused
-          ? [$r('sys.color.ohos_id_color_text_primary_contrary')] : [$r('app.color.font_secondary')])
-      Text(this.listening ? '暂停' : (this.asrPaused ? '继续' : '语音'))
-        .fontSize(12)
-        .fontColor(this.listening || this.asrPaused
-          ? $r('sys.color.ohos_id_color_text_primary_contrary') : $r('app.color.font_secondary'))
-    }
-    .justifyContent(FlexAlign.Center)
-    .layoutWeight(1)
-    .height(44)
-    .borderRadius(12)
-    .backgroundColor(this.listening || this.asrPaused
-      ? $r('app.color.brand') : $r('app.color.bg_container'))
-    .animation({ duration: 180, curve: Curve.EaseOut })
-    .onClick(() => {
-      this.toggleListen();
-    })
-  }
-
   /** 拍照按钮：高亮=识别进行中 */
   @Builder
   cameraButton() {
@@ -1231,8 +994,7 @@ export struct TranslatePageContent {
     })
   }
 
-  /** 语言条卡片：官方 Select 下拉选择源/目标语言 + 交换按钮。
-   *  宽屏限宽 480vp 水平居中置顶（层级的视觉锚点）；窄屏通栏 */
+  /** 语言条卡片：官方 Select 下拉选择源/目标语言 + 交换按钮；通栏（与语音页一致） */
   @Builder
   langCard() {
     Column() {
@@ -1246,8 +1008,7 @@ export struct TranslatePageContent {
       })
     }
     .width('100%')
-    // 宽屏语言条限宽 640 居中显示（官方平板居中布局）；sm 保持全宽不变
-    .constraintSize({ maxWidth: this.isWide() ? 640 : 100000 })
+    // 通栏（与内容区/语音页同边距），不再限宽居中
     .borderRadius(16)
     .backgroundColor($r('app.color.card_bg'))
     .border({ width: 0.8, color: $r('app.color.divider') })
@@ -1317,10 +1078,9 @@ export struct TranslatePageContent {
         .width('100%')
         .layoutWeight(1)
 
-        // 朗读/语音/拍照：三枚等宽操作按钮（激活时高亮）
+        // 朗读/拍照：两枚等宽操作按钮（激活时高亮）
         Row({ space: 8 }) {
           this.speakButton()
-          this.micButton()
           this.cameraButton()
         }
         .width('100%')
@@ -1379,10 +1139,9 @@ export struct TranslatePageContent {
         }
         .width('100%')
 
-        // 朗读/语音/拍照：三枚等宽操作按钮（激活时高亮）
+        // 朗读/拍照：两枚等宽操作按钮（激活时高亮）
         Row({ space: 8 }) {
           this.speakButton()
-          this.micButton()
           this.cameraButton()
         }
         .width('100%')
@@ -1766,7 +1525,7 @@ if (this.errMsg.length > 0) {
           SymbolGlyph($r('sys.symbol.doc'))
             .fontSize(28)
             .fontColor([$r('app.color.font_fourth')])
-          Text('输入内容后点「翻译」，译文将显示在这里')
+          Text('译文将显示在这里')
             .fontSize(12)
             .fontColor($r('app.color.font_tertiary'))
         }

@@ -70,6 +70,8 @@ interface BackupPrefs {
   /** v1.0.5：语音/文字识别服务选择（可选；旧备份无此字段，恢复时保留本机现值） */
   ttsEngineId?: string;
   ocrEngineId?: string;
+  /** v1.0.8：语音识别服务选择（可选；旧备份无此字段，恢复时保留本机现值） */
+  asrEngineId?: string;
   /** v1.0.5：离线翻译开关（可选；旧备份无此字段） */
   offlineAdded?: boolean;
   offlineEnabled?: boolean;
@@ -89,6 +91,8 @@ export interface BackupPayload {
   /** v1.0.5：语音服务 TTS / 文字识别 OCR 实例（可选；旧备份无此字段，恢复时保留本机现值） */
   ttsServices?: ServiceItem[];
   ocrServices?: ServiceItem[];
+  /** v1.0.8：语音识别 ASR 实例（可选；旧备份无此字段，恢复时保留本机现值） */
+  asrServices?: ServiceItem[];
 }
 
 /** 备份头信息（选文件后判定是否需要输密码） */
@@ -302,6 +306,7 @@ export class BackupService {
       services: settingsStore.getServices(),
       ttsServices: settingsStore.getTtsServices(),
       ocrServices: settingsStore.getOcrServices(),
+      asrServices: settingsStore.getAsrServices(),
       prefs: {
         engineId: settingsStore.getEngineId(),
         colorMode: settingsStore.getColorModePref(),
@@ -314,6 +319,7 @@ export class BackupService {
         engineChipOrder: settingsStore.getEngineChipOrder(),
         ttsEngineId: settingsStore.getTtsEngineId(),
         ocrEngineId: settingsStore.getOcrEngineId(),
+        asrEngineId: settingsStore.getAsrEngineId(),
         offlineAdded: settingsStore.getOfflineAdded(),
         offlineEnabled: settingsStore.getOfflineEnabled(),
         offlinePackEnabled: settingsStore.getOfflinePackEnabled()
@@ -400,6 +406,9 @@ export class BackupService {
     if (payload.ocrServices !== undefined && payload.ocrServices.length > 0) {
       text += ' · 识别 ' + payload.ocrServices.length + ' 个';
     }
+    if (payload.asrServices !== undefined && payload.asrServices.length > 0) {
+      text += ' · 语音识别 ' + payload.asrServices.length + ' 个';
+    }
     if (payload.plugins !== undefined && payload.plugins.length > 0) {
       text += ' · 插件 ' + payload.plugins.length + ' 个';
     }
@@ -472,13 +481,16 @@ export class BackupService {
     }
 
     try {
-      // 服务商与偏好整体替换（旧备份无 TTS/OCR 列表字段 → 保留本机现值）
+      // 服务商与偏好整体替换（旧备份无 TTS/OCR/ASR 列表字段 → 保留本机现值）
       await settingsStore.setServices(payload.services);
       if (payload.ttsServices !== undefined) {
         await settingsStore.setTtsServices(payload.ttsServices);
       }
       if (payload.ocrServices !== undefined) {
         await settingsStore.setOcrServices(payload.ocrServices);
+      }
+      if (payload.asrServices !== undefined) {
+        await settingsStore.setAsrServices(payload.asrServices);
       }
       const p = payload.prefs;
       await settingsStore.setEngineId(p.engineId);
@@ -496,6 +508,9 @@ export class BackupService {
       }
       if (p.ocrEngineId !== undefined) {
         await settingsStore.setOcrEngineId(p.ocrEngineId);
+      }
+      if (p.asrEngineId !== undefined) {
+        await settingsStore.setAsrEngineId(p.asrEngineId);
       }
       if (p.offlineAdded !== undefined) {
         await settingsStore.setOfflineAdded(p.offlineAdded);

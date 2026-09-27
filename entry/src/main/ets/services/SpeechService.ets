@@ -1,5 +1,6 @@
 import { textToSpeech, speechRecognizer } from '@kit.CoreSpeechKit';
 import { audio } from '@kit.AudioKit';
+import { connection } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { util } from '@kit.ArkTS';
 import { BusinessError } from '@kit.BasicServicesKit';
@@ -9,6 +10,7 @@ import { findDef } from './ProviderCatalog';
 import { devLogStore } from './DevLogStore';
 import { SpeechPlayback, PluginTtsPlayback } from './plugin/PluginTtsPlayback';
 import { TtsEngine } from './TtsEngine';
+import { AsrEngine, AsrChannel } from './AsrEngine';
 import { bobPluginEngine } from './plugin/BobPluginEngine';
 import { splitServiceRef, parseManggoServices, manggoServiceLangs } from './plugin/ManggoTypes';
 import { sensitiveFilter } from './SensitiveFilter';
@@ -198,7 +200,9 @@ export class SpeechService {
   private static listening: boolean = false;
   /** ASR 结束回调 */
   private static asrOnEnd: ((errMsg: string) => void) | null = null;
-  /** 最近一次 startListening 的会话 id（finish/cancel 须与之一致） */
+  /** 云端识别会话（选中语音识别服务实例时使用；null = 系统识别或未在识别） */
+  private static asrChannel: AsrChannel | null = null;
+  /** 最近一次 startListening 的会话 id（finish/cancel 须与之一致，仅系统识别用） */
   private static activeSessionId: string = '';
 
   /** bootstrap 存应用上下文（插件 TTS 临时文件用） */
@@ -208,6 +212,9 @@ export class SpeechService {
 
   /** 当前 TTS 服务是否支持该语言：插件/云端实例按声明（未声明=放行），系统服务仅中英 */
   static isLangSupported(code: string): boolean {
+    if (code === undefined || code.length === 0) {
+      return false;
+    }
     const ttsEngineId = settingsStore.getTtsEngineId();
     if (ttsEngineId.startsWith('plugin-')) {
       const ref = ttsEngineId.substring('plugin-'.length);
@@ -482,6 +489,10 @@ export class SpeechService {
   }
 
   // ---- ASR 语音识别 ----
+  //
+  // 通道分派（v1.0.8）：偏好设置的语音识别服务 = 'system' 走 Core Speech Kit
+  // （端侧，引擎内部录音，官方仅承诺 zh-CN）；实例 id 走 AsrEngine 云端协议
+  // （AudioCapturer 录音 + 服务商 WebSocket/上传）。断网时中英自动回退系统识别。
 
   private static async ensureAsr(): Promise<speechRecognizer.SpeechRecognitionEngine> {
     if (SpeechService.asrEngine !== null) {
@@ -500,24 +511,83 @@ export class SpeechService {
     }
   }
 
+  /** 当前所选语音识别通道是否支持该语言：系统仅中英；实例按目录 asrLangs 声明（未声明放行） */
+  static isAsrLangSupported(code: string): boolean {
+    const normalized = code.split('-')[0].toLowerCase();
+    if (normalized === 'auto' || code.length === 0) {
+      // 自动检测不拦：系统按中文识别，云端由各协议的默认语种处理
+      return true;
+    }
+    const engineId = settingsStore.getAsrEngineId();
+    if (engineId === 'system') {
+      return normalized === 'zh' || normalized === 'en';
+    }
+    const svc = settingsStore.getAsrService(engineId);
+    const def = svc !== undefined ? findDef(svc.defId) : undefined;
+    const langs = def !== undefined ? def.asrLangs : undefined;
+    if (langs === undefined || langs.length === 0) {
+      return true;
+    }
+    return langs.includes(normalized);
+  }
+
   /**
-   * 开始语音识别（recognitionMode 0：引擎内部实时录音，结束调 finish/cancel）。
+   * 开始语音识别：按偏好设置的语音识别服务分派。
    * 「暂停」即 finish 当前会话（拿到已识别文本）；再调 startAsr 开新会话即可继续。
-   * @param onText 识别结果回调（含中间结果）
+   * @param onText 识别结果回调（含中间结果；整段云端通道结束时给一次）
    * @param onEnd 识别结束回调（errMsg 为空串表示正常结束）
+   * @param langTag 源语言码（'zh'/'en'/'ja'…或 'auto'），云端通道据此选识别语言
    */
   static async startAsr(onText: (text: string) => void,
-    onEnd: (errMsg: string) => void): Promise<void> {
-    const engine = await SpeechService.ensureAsr();
-    // 上一次会话若未正常收尾，先显式取消，避免残留会话态
+    onEnd: (errMsg: string) => void, langTag: string = 'zh'): Promise<void> {
+    // 残留会话清理（系统/云端两通道）：先作废旧回调再终止，避免旧 onEnd 干扰新会话
+    const staleChannel = SpeechService.asrChannel;
+    SpeechService.asrChannel = null;
+    SpeechService.asrOnEnd = null;
+    if (staleChannel !== null) {
+      try {
+        staleChannel.abort();
+      } catch (e) {
+        // 已结束时忽略
+      }
+    }
     if (SpeechService.activeSessionId.length > 0) {
       try {
-        engine.cancel(SpeechService.activeSessionId);
+        SpeechService.asrEngine?.cancel(SpeechService.activeSessionId);
       } catch (e) {
         // 无残留会话时 cancel 报错，忽略
       }
       SpeechService.activeSessionId = '';
     }
+
+    const code = langTag.split('-')[0].toLowerCase();
+    const sysCapable = code === 'zh' || code === 'en' || code === 'auto' || langTag.length === 0;
+    const engineId = settingsStore.getAsrEngineId();
+    const svc = engineId !== 'system' ? settingsStore.getAsrService(engineId) : undefined;
+    if (svc === undefined) {
+      if (!sysCapable) {
+        throw new Error('系统语音识别暂不支持当前语言，可在「翻译服务 → 语音识别服务」添加云端服务');
+      }
+      return SpeechService.startSystemAsr(onText, onEnd);
+    }
+    // 云端实例：断网时中英自动切到系统识别并**落到偏好保持**（有网后不自动切回，用户手动选回云端），其他语种提示不可用
+    if (!connection.hasDefaultNetSync()) {
+      if (!sysCapable) {
+        throw new Error('网络不可用，云端语音识别无法使用');
+      }
+      if (settingsStore.getAsrEngineId() !== 'system') {
+        await settingsStore.setAsrEngineId('system');
+        devLogStore.append('info', 'asr', '断网自动切换语音识别至系统服务（已保持，恢复网络后不自动切回）');
+      }
+      return SpeechService.startSystemAsr(onText, onEnd);
+    }
+    return SpeechService.startCloudAsr(engineId, langTag, onText, onEnd);
+  }
+
+  /** 系统识别（Core Speech Kit，recognitionMode 0：引擎内部实时录音，长语音 60s） */
+  private static async startSystemAsr(onText: (text: string) => void,
+    onEnd: (errMsg: string) => void): Promise<void> {
+    const engine = await SpeechService.ensureAsr();
     const sessionId = 'th-asr-' + util.generateRandomUUID();
     SpeechService.listening = true;
     SpeechService.asrOnEnd = onEnd;
@@ -559,7 +629,8 @@ export class SpeechService {
       soundChannel: 1,
       sampleBit: 16
     };
-    // 模式 0（长语音）：vadBegin/vadEnd 为不支持配置项，不传；上限 60s，可提前点停止
+    // 模式 0（长语音）：vadBegin/vadEnd 为不支持配置项，不传；maxAudioDuration 官方范围
+    // [20000, 60000]（实测 600000 报 invalid）——系统引擎上限即 60s，云端通道无此限制
     const extraParam: Record<string, Object> = {
       'recognitionMode': 0,
       'maxAudioDuration': 60000
@@ -573,11 +644,38 @@ export class SpeechService {
     SpeechService.activeSessionId = sessionId;
   }
 
+  /** 云端识别：建立会话（握手完成即开始蹦字），onEnd 统一回页面 */
+  private static async startCloudAsr(serviceId: string, langTag: string,
+    onText: (text: string) => void, onEnd: (errMsg: string) => void): Promise<void> {
+    const session = await AsrEngine.startSession(serviceId, langTag, {
+      onText: (text: string): void => {
+        onText(text);
+      },
+      onEnd: (errMsg: string): void => {
+        SpeechService.asrChannel = null;
+        SpeechService.listening = false;
+        const cb = SpeechService.asrOnEnd;
+        SpeechService.asrOnEnd = null;
+        if (cb !== null) {
+          cb(errMsg);
+        }
+      }
+    });
+    SpeechService.asrChannel = session;
+    SpeechService.listening = true;
+    SpeechService.asrOnEnd = onEnd;
+  }
+
   /**
-   * 暂停识别：finish 当前会话（引擎回调 onComplete，已识别文本已通过 onResult 给出）。
+   * 暂停识别：结束当前会话（识别文本已通过 onText 给出，结束后页面自动翻译）。
    * 「继续」= 再次调 startAsr。
    */
   static pauseAsr(): void {
+    const ch = SpeechService.asrChannel;
+    if (ch !== null) {
+      ch.finish();
+      return;
+    }
     if (SpeechService.activeSessionId.length > 0) {
       try {
         SpeechService.asrEngine?.finish(SpeechService.activeSessionId);
@@ -587,8 +685,18 @@ export class SpeechService {
     }
   }
 
-  /** 彻底取消识别（切页/切换语言等场景） */
+  /** 彻底取消识别（切页/切换语言等场景）：作废旧回调，两通道一并终止 */
   static cancelAsr(): void {
+    const ch = SpeechService.asrChannel;
+    SpeechService.asrChannel = null;
+    SpeechService.asrOnEnd = null;
+    if (ch !== null) {
+      try {
+        ch.abort();
+      } catch (e) {
+        // 忽略
+      }
+    }
     if (SpeechService.activeSessionId.length > 0) {
       try {
         SpeechService.asrEngine?.cancel(SpeechService.activeSessionId);
@@ -598,7 +706,6 @@ export class SpeechService {
       SpeechService.activeSessionId = '';
     }
     SpeechService.listening = false;
-    SpeechService.asrOnEnd = null;
   }
 
   static isListening(): boolean {

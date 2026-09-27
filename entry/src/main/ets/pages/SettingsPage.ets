@@ -9,6 +9,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { LengthMetrics } from '@kit.ArkUI';
 import { settingsStore } from '../services/SettingsStore';
 import { EngineRegistry } from '../services/EngineRegistry';
+import { findDef } from '../services/ProviderCatalog';
 import { TranslateUseCase } from '../services/TranslateUseCase';
 import { BackupService, BackupPayload } from '../services/BackupService';
 import { PasswordDialog } from '../components/PasswordDialog';
@@ -39,7 +40,7 @@ export struct SettingsPageContent {
   /** 路由栈（Index Navigation 提供），用于跳转翻译服务页 */
   @Consume('navPathStack') pathStack: NavPathStack;
   @StorageProp('ux_navBarH') navBarH: number = 0;
-  /** 插件变更广播（导入/开关/删除时 bump）：驱动 TTS/OCR Select 选项实时刷新 */
+  /** 插件变更广播（导入/开关/删除时 bump）：驱动 TTS/OCR/ASR Select 选项实时刷新 */
   @StorageProp(PILL_VERSION_KEY) @Watch('onPluginsMutated') pillVersion: number = 0;
   /** 窗口宽度（vp）：≥600 判定宽屏，内容限宽居中 */
   @StorageProp('ux_winW') winW: number = 0;
@@ -47,12 +48,14 @@ export struct SettingsPageContent {
   @State fromLang: string = AUTO_DETECT;
   @State toLang: string = 'en';
   @State colorModePref: string = 'system';
-  /** 语音服务 TTS / 文字识别 OCR 服务选择（'system' = 系统服务） */
+  /** 语音服务 TTS / 文字识别 OCR / 语音识别 ASR 服务选择（'system' = 系统服务） */
   @State ttsEngineId: string = 'system';
   @State ocrEngineId: string = 'system';
-  /** TTS/OCR 服务选项（Select 选项来源；含 Manggo 多服务插件的逐服务实例） */
+  @State asrEngineId: string = 'system';
+  /** TTS/OCR/ASR 服务选项（Select 选项来源；TTS/OCR 含插件逐服务实例，ASR 仅云端实例） */
   @State ttsPlugins: PluginEngineOption[] = [];
   @State ocrPlugins: PluginEngineOption[] = [];
+  @State asrInstances: PluginEngineOption[] = [];
   /** 拍照翻译：照片是否保存到相册（默认不保存，识别后即删） */
   @State ocrSaveGallery: boolean = false;
   /** 备份/恢复进行中（防重复点击） */
@@ -115,6 +118,7 @@ export struct SettingsPageContent {
     this.lastBackupAt = BackupService.lastBackupAt();
     this.ttsEngineId = settingsStore.getTtsEngineId();
     this.ocrEngineId = settingsStore.getOcrEngineId();
+    this.asrEngineId = settingsStore.getAsrEngineId();
     this.refreshPluginEngines();
     this.reloadAccount();
     AppStorage.setOrCreate('pref_to_lang', this.toLang);
@@ -206,6 +210,14 @@ export struct SettingsPageContent {
       }
       this.ttsPlugins = nativeTts.concat(buildOptions('speech', 'tts'));
       this.ocrPlugins = nativeOcr.concat(buildOptions('ocr', 'ocr'));
+      // ASR 无插件生态：选项仅本机添加的云端实例（隐藏服务商如讯飞不过滤会照常可选）
+      const nativeAsr: PluginEngineOption[] = [];
+      for (const s of settingsStore.getAsrServices()) {
+        if (s.enabled && findDef(s.defId)?.hidden !== true) {
+          nativeAsr.push({ engineId: s.id, label: s.name });
+        }
+      }
+      this.asrInstances = nativeAsr;
       // 选中项被停用/删除（插件或本机实例）→ 回退系统服务
       if (this.ttsEngineId !== 'system'
         && !this.ttsPlugins.some((o: PluginEngineOption): boolean => o.engineId === this.ttsEngineId)) {
@@ -216,6 +228,11 @@ export struct SettingsPageContent {
         && !this.ocrPlugins.some((o: PluginEngineOption): boolean => o.engineId === this.ocrEngineId)) {
         this.ocrEngineId = 'system';
         settingsStore.setOcrEngineId('system');
+      }
+      if (this.asrEngineId !== 'system'
+        && !this.asrInstances.some((o: PluginEngineOption): boolean => o.engineId === this.asrEngineId)) {
+        this.asrEngineId = 'system';
+        settingsStore.setAsrEngineId('system');
       }
     }).catch((e: Object): void => {
       // 清单读取失败保持本机服务选项（插件选项置空，仅系统+本机服务可选）
@@ -233,6 +250,13 @@ export struct SettingsPageContent {
       }
       this.ttsPlugins = nativeTts;
       this.ocrPlugins = nativeOcr;
+      const nativeAsr2: PluginEngineOption[] = [];
+      for (const s of settingsStore.getAsrServices()) {
+        if (s.enabled && findDef(s.defId)?.hidden !== true) {
+          nativeAsr2.push({ engineId: s.id, label: s.name });
+        }
+      }
+      this.asrInstances = nativeAsr2;
     });
   }
 
@@ -269,16 +293,23 @@ export struct SettingsPageContent {
     this.toast('文字识别已设为 ' + label);
   }
 
+  private pickAsrEngine(id: string): void {
+    this.asrEngineId = id;
+    settingsStore.setAsrEngineId(id);
+    const label = id === 'system' ? '系统服务' : this.serviceSelectedLabel(id, this.asrInstances);
+    this.toast('语音识别已设为 ' + label);
+  }
+
   /** 每次切到「我的」页签都重读偏好：启动瞬间 bootstrap 可能未完成，首帧读值不可靠 */
   private onTabChanged(): void {
-    if (this.currentIndex === 2) {
+    if (this.currentIndex === 3) {
       this.reloadPrefs();
     }
   }
 
   /** 插件变更（导入/启用停用/删除）后刷新 TTS/OCR Select 选项 */
   private onPluginsMutated(): void {
-    if (this.currentIndex === 2) {
+    if (this.currentIndex === 3) {
       this.refreshPluginEngines();
     }
   }
@@ -719,6 +750,32 @@ export struct SettingsPageContent {
                     this.pickTtsEngine('system');
                   } else if (index - 1 < this.ttsPlugins.length) {
                     this.pickTtsEngine(this.ttsPlugins[index - 1].engineId);
+                  }
+                })
+            }
+            .width('100%')
+            .padding({ top: 13, bottom: 13 })
+            .alignItems(VerticalAlign.Center)
+
+            Divider().color($r('app.color.divider')).strokeWidth(0.8)
+
+            Row() {
+              Text('语音识别服务')
+                .fontSize(15)
+                .fontColor($r('app.color.font_primary'))
+              Blank()
+              Select(this.serviceOptions(this.asrInstances))
+                .selected(this.serviceSelectedIndex(this.asrEngineId, this.asrInstances))
+                .value(this.serviceSelectedLabel(this.asrEngineId, this.asrInstances))
+                .font({ size: 12.5 })
+                .fontColor($r('app.color.font_secondary'))
+                .selectedOptionFont({ size: 13.5 })
+                .optionFont({ size: 13.5 })
+                .onSelect((index: number): void => {
+                  if (index <= 0) {
+                    this.pickAsrEngine('system');
+                  } else if (index - 1 < this.asrInstances.length) {
+                    this.pickAsrEngine(this.asrInstances[index - 1].engineId);
                   }
                 })
             }

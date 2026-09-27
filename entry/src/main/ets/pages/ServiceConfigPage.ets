@@ -16,6 +16,7 @@ import { defaultPromptText } from '../services/OpenAICompatAdapter';
 import { fetchOpenAiModels, fetchAnthropicModels, fetchVisionModels, ModelListResult } from '../utils/AiModelApi';
 import { OcrEngine } from '../services/OcrEngine';
 import { TtsEngine } from '../services/TtsEngine';
+import { AsrEngine } from '../services/AsrEngine';
 import { PILL_VERSION_KEY } from '../components/EngineSelector';
 
 @Component
@@ -23,7 +24,7 @@ export struct ServiceConfigPage {
   @Consume('navPathStack') pathStack: NavPathStack;
   /** 路由参数：服务实例 id（Index.PageMap 注入） */
   @Prop serviceId: string = '';
-  /** 路由参数：所属列表 'translate'（默认）| 'ocr' | 'tts'，区分读写哪个存储 */
+  /** 路由参数：所属列表 'translate'（默认）| 'ocr' | 'tts' | 'asr'，区分读写哪个存储 */
   @Prop list: string = 'translate';
   @StorageProp('ux_statusBarH') statusBarH: number = 0;
   @StorageProp('ux_navBarH') navBarH: number = 0;
@@ -198,6 +199,10 @@ export struct ServiceConfigPage {
       const r = await TtsEngine.testService(sid);
       this.testOk = r.ok;
       this.testResult = r.message;
+    } else if (this.list === 'asr') {
+      const r = await AsrEngine.testService(sid, getContext(this) as common.UIAbilityContext);
+      this.testOk = r.ok;
+      this.testResult = r.message;
     } else {
       const r = await TranslateUseCase.testService(sid);
       this.testOk = r.ok;
@@ -219,6 +224,19 @@ export struct ServiceConfigPage {
     if (this.def.kind === 'ocr-ai') {
       // OCR AI：只要标注「视觉」的模型；白名单无命中时 fetchVisionModels 返回全量（宽松策略）
       r = await fetchVisionModels(base, apiKey, this.def.aiFormat);
+    } else if (this.def.kind === 'asr-ai') {
+      // ASR：OpenAI 兼容 /models 返回全量清单，过滤只留语音识别类模型
+      r = await fetchOpenAiModels(base, apiKey);
+      if (r.error.length === 0) {
+        const keywords: string[] = ['sensevoice', 'whisper', 'speech', 'asr', 'transcri'];
+        r.models = r.models.filter((m: string): boolean => {
+          const low = m.toLowerCase();
+          return keywords.some((k: string): boolean => low.includes(k));
+        });
+        if (r.models.length === 0) {
+          r = { models: [], error: '模型清单里没有语音识别类模型，可手填模型名' };
+        }
+      }
     } else {
       r = this.def.aiFormat === 'anthropic'
         ? await fetchAnthropicModels(base, apiKey)
@@ -321,16 +339,22 @@ export struct ServiceConfigPage {
     if (this.list === 'tts') {
       return '语音合成';
     }
+    if (this.list === 'asr') {
+      return '语音识别';
+    }
     return this.def.isAI ? 'AI 大模型' : '机器翻译';
   }
 
-  /** 连通测试小字说明：按列表区分（翻译试译 / OCR 实测识别 / TTS 试合成） */
+  /** 连通测试小字说明：按列表区分（翻译试译 / OCR 实测识别 / TTS 试合成 / ASR 实测识别） */
   private testHint(): string {
     if (this.list === 'ocr') {
       return '用当前填写的凭证实测一次文字识别（内置纯色测试图，无文字属预期），无需先保存';
     }
     if (this.list === 'tts') {
       return '用当前填写的凭证合成一句测试语音（不播放），无需先保存';
+    }
+    if (this.list === 'asr') {
+      return '用当前填写的凭证实测一次语音识别（内置中文测试语音，会回显识别结果），无需先保存';
     }
     return '用当前填写的凭证试译「你好，世界。」→ English，无需先保存';
   }
@@ -392,6 +416,7 @@ export struct ServiceConfigPage {
                     .fontColor($r('app.color.font_primary'))
                     .maxLines(1)
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    .flexShrink(1)
                   if (this.def !== null) {
                     Text(this.typeLabel())
                       .fontSize(11)
@@ -400,9 +425,11 @@ export struct ServiceConfigPage {
                       .backgroundColor($r('app.color.emphasize_bg_light'))
                       .borderRadius(999)
                       .padding({ left: 8, right: 8, top: 2, bottom: 2 })
+                      .flexShrink(0)
                   }
                 }
                 .alignItems(VerticalAlign.Center)
+                .width('100%')
 
                 Text('关闭后不参与聚合并发与引擎选择')
                   .fontSize(12)
@@ -630,8 +657,8 @@ export struct ServiceConfigPage {
               .alignItems(HorizontalAlign.Start)
             }
 
-            // ── AI：API 地址 + 模型名 ──
-            if (this.def !== null && this.def.isAI) {
+                // ── AI：API 地址 + 模型名 ──
+                if (this.def !== null && this.def.isAI) {
               Column({ space: 14 }) {
                 Text('模型设置')
                   .fontSize(13)

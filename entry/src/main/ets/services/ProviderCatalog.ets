@@ -27,7 +27,7 @@ export interface ConfigField {
 }
 
 /** 服务商类别 */
-export type ProviderKind = 'builtin-free' | 'trad' | 'ai' | 'ocr-trad' | 'ocr-ai' | 'tts-ai';
+export type ProviderKind = 'builtin-free' | 'trad' | 'ai' | 'ocr-trad' | 'ocr-ai' | 'tts-ai' | 'asr-ai';
 
 /** 服务商静态定义 */
 export interface ProviderDef {
@@ -66,6 +66,10 @@ export interface ProviderDef {
   ttsApi?: string;
   /** TTS 预置音色清单（配置页音色 Select 选项；未声明 = 该服务未公开音色列表，手填） */
   ttsVoices?: string[];
+  /** ASR 识别声明的支持语言（内部码，如 'zh'/'en'）；空/未声明 = 放行全部语种 */
+  asrLangs?: string[];
+  /** 隐藏服务商：添加面板/实例列表/偏好设置选择全过滤（实例数据与密钥保留，恢复时去掉标记） */
+  hidden?: boolean;
 }
 
 /** 内置免费通道（不可配置、不可删除） */
@@ -735,6 +739,110 @@ export const TTS_PROVIDERS: ProviderDef[] = [
   }
 ];
 
+// ---- 语音识别服务 ASR（独立目录：不进翻译添加面板，由 AsrServicesPage 驱动）----
+// 识别协议两类：OpenAI /audio/transcriptions（录音整段上传转写，非流式无蹦字）；
+// 讯飞/腾讯云实时识别（WebSocket 分帧推流，实时蹦字）。
+
+/** 语音识别服务商（云端语音转文字） */
+export const ASR_PROVIDERS: ProviderDef[] = [
+  {
+    id: 'asr-openai-compat',
+    label: 'OpenAI/Whisper 兼容',
+    color: '#10A37F',
+    badge: 'W',
+    kind: 'asr-ai',
+    isAI: true,
+    aiFormat: 'openai',
+    baseUrl: '',
+    defaultModel: '',
+    subtitle: '自定义 API 地址 · /audio/transcriptions',
+    note: '任何兼容 OpenAI /audio/transcriptions 协议的语音识别服务，录音整段上传转写（非流式，无蹦字）。常用模型：硅基流动 FunAudioLLM/SenseVoiceSmall（免费，中英日韩粤）、Groq whisper-large-v3-turbo（免费额度，多语种）、OpenAI whisper-1。模型名需手动填写，目录未公开模型清单。',
+    fields: [
+      {
+        key: 'apiKey', label: 'API Key', placeholder: 'sk-…', secret: true, optional: false,
+        hint: '在服务提供方的控制台创建；硅基流动需实名认证后在「API 密钥」页生成。',
+        link: '', linkText: ''
+      }
+    ],
+    allowBaseUrl: true,
+    allowModel: true
+  },
+  {
+    id: 'asr-xfyun',
+    label: '讯飞语音听写',
+    color: '#1C4BFF',
+    badge: '讯',
+    kind: 'asr-ai',
+    isAI: false,
+    aiFormat: '',
+    baseUrl: '',
+    defaultModel: '',
+    asrLangs: ['zh', 'en', 'ja', 'ko', 'ru', 'fr', 'es'],
+    // 2026-09-26 隐藏：API 26 设备 netstack 对讯飞 WS 握手有内部 bug（握手真实原因被
+    // netstack 内部错误掩盖，平板 API 24 正常），恢复时去掉此标记
+    hidden: true,
+    subtitle: '官方 WebAPI · 流式识别（蹦字）',
+    note: '讯飞开放平台语音听写（流式版）WebSocket 直连，实时蹦字。小语种（日/俄/西/法/韩）需在讯飞控制台为应用单独开通。新应用每日 500 次免费调用额度，超出后按量计费。',
+    fields: [
+      {
+        key: 'appId', label: 'APPID', placeholder: '应用 ID', secret: false, optional: false,
+        hint: '讯飞控制台「我的应用」页查看。',
+        link: 'https://www.xfyun.cn/services/voicedictation', linkText: '前往讯飞语音听写控制台'
+      },
+      {
+        key: 'apiKey', label: 'APIKey', placeholder: 'API Key', secret: true, optional: false,
+        hint: '讯飞控制台应用详情页查看（与 APPID / APISecret 同页）。',
+        link: '', linkText: ''
+      },
+      {
+        key: 'apiSecret', label: 'APISecret', placeholder: 'API Secret', secret: true, optional: false,
+        hint: '讯飞控制台应用详情页查看。',
+        link: '', linkText: ''
+      }
+    ],
+    allowBaseUrl: false,
+    allowModel: false
+  },
+  {
+    id: 'asr-tencent',
+    label: '腾讯云语音识别',
+    color: '#0052D9',
+    badge: '腾',
+    kind: 'asr-ai',
+    isAI: false,
+    aiFormat: '',
+    baseUrl: '',
+    defaultModel: '',
+    asrLangs: ['zh', 'en', 'ja', 'ko', 'yue', 'th', 'vi', 'fr', 'es', 'de', 'ru', 'it', 'pt', 'ar', 'hi', 'id', 'ms'],
+    subtitle: '实时识别 WebSocket · 流式（蹦字）',
+    note: '腾讯云实时语音识别 WebSocket 直连，实时蹦字。多语种引擎 16k_multi_lang 覆盖中英日韩等 15+ 语种，每月有免费额度（实时 15 小时、一句话 1.5 万次）。需在腾讯云控制台开通「语音识别」并创建 API 密钥。',
+    fields: [
+      {
+        key: 'appId', label: 'APPID', placeholder: '腾讯云账号 APPID', secret: false, optional: false,
+        hint: '腾讯云控制台「账号信息」页查看。',
+        link: 'https://console.cloud.tencent.com/asr', linkText: '前往腾讯云语音识别控制台'
+      },
+      {
+        key: 'secretId', label: 'SecretId', placeholder: 'AKID…', secret: true, optional: false,
+        hint: '「访问管理 → API 密钥管理」页创建查看。',
+        link: '', linkText: ''
+      },
+      {
+        key: 'secretKey', label: 'SecretKey', placeholder: 'SecretKey', secret: true, optional: false,
+        hint: '与 SecretId 同页创建查看。',
+        link: '', linkText: ''
+      },
+      {
+        key: 'engineModel', label: '引擎模型（可选）', placeholder: '留空按语种自动选择', secret: false, optional: true,
+        hint: '实时识别引擎模型，如 16k_zh / 16k_en / 16k_multi_lang（多语种）。留空时按源语言自动选择。',
+        link: '', linkText: ''
+      }
+    ],
+    allowBaseUrl: false,
+    allowModel: false
+  }
+];
+
 export function findDef(id: string): ProviderDef | undefined {
   for (const p of FREE_PROVIDERS) {
     if (p.id === id) {
@@ -762,6 +870,11 @@ export function findDef(id: string): ProviderDef | undefined {
     }
   }
   for (const p of TTS_PROVIDERS) {
+    if (p.id === id) {
+      return p;
+    }
+  }
+  for (const p of ASR_PROVIDERS) {
     if (p.id === id) {
       return p;
     }

@@ -788,6 +788,14 @@ export struct HistoryPageContent {
           .margin({ top: 3 })
 
         Row({ space: 8 }) {
+          if (ri.item.recordType === 2) {
+            Text('语音')
+              .fontSize(11)
+              .fontColor($r('app.color.brand'))
+              .border({ width: 0.8, color: $r('app.color.brand') })
+              .borderRadius(999)
+              .padding({ left: 8, right: 8, top: 2, bottom: 2 })
+          }
           Text(this.enginePill(ri.item))
             .fontSize(11)
             .fontColor(ri.item.engineId.startsWith('ai-') ? $r('app.color.brand') : $r('app.color.font_tertiary'))

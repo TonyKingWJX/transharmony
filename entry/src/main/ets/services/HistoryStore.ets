@@ -56,7 +56,7 @@ export interface NewHistoryItem {
   toLang: string;
   createdAt: number;
   favorite?: number;
-  /** 记录类型：0=文本（默认），1=图片翻译 */
+  /** 记录类型：0=文本（默认），1=图片翻译，2=语音翻译 */
   recordType?: number;
   /** 扩展信息 JSON（图片翻译缩略图等），默认空 */
   meta?: string;

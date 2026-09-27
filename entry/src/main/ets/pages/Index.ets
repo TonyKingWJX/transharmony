@@ -8,6 +8,7 @@
  */
 
 import { TranslatePageContent } from './TranslatePage';
+import { VoiceTranslatePageContent } from './VoiceTranslatePage';
 import { HistoryPageContent } from './HistoryPage';
 import { SettingsPageContent } from './SettingsPage';
 import { ServicesPage } from './ServicesPage';
@@ -44,6 +45,8 @@ function PageMap(name: string, param: object) {
     CloudServicesPage({ pageKind: 'tts' })
   } else if (name === 'OcrServicesPage') {
     CloudServicesPage({ pageKind: 'ocr' })
+  } else if (name === 'AsrServicesPage') {
+    CloudServicesPage({ pageKind: 'asr' })
   } else if (name === 'PrivacyPage') {
     PrivacyPage()
   } else if (name === 'AboutPage') {
@@ -93,15 +96,11 @@ struct Index {
   /** 页签图标：选中态用 fill 变体（官方底部页签规范） */
   private readonly TAB_ICONS: [Resource, Resource][] = [
     [$r('sys.symbol.house'), $r('sys.symbol.house_fill')],
+    [$r('sys.symbol.mic'), $r('sys.symbol.mic_fill')],
     [$r('sys.symbol.clock'), $r('sys.symbol.clock_fill')],
     [$r('sys.symbol.person_crop_circle_fill'), $r('sys.symbol.person_crop_circle_fill')]
   ];
-  private readonly TAB_LABELS: string[] = ['翻译', '历史', '我的'];
-
-  /** 每次进入前台广播一次（含首启）：翻译页借此检测是否需要弹首启解压引导 */
-  onPageShow(): void {
-    AppStorage.setOrCreate('nmt_onboard_tick', Date.now());
-  }
+  private readonly TAB_LABELS: string[] = ['翻译', '语音', '历史', '我的'];
 
   /** 系统返回键：历史页多选/回收站态时拦截，通知历史页退出子模式而非退出应用 */
   onBackPress(): boolean {
@@ -124,7 +123,7 @@ struct Index {
         .fontWeight(this.currentIndex === index ? FontWeight.Medium : FontWeight.Normal)
         .fontColor(this.currentIndex === index ? $r('app.color.brand') : $r('app.color.font_tertiary'))
     }
-    .width(82)
+    .width(64)
     .height(56)
     .justifyContent(FlexAlign.Center)
     .onClick(() => {
@@ -148,6 +147,13 @@ struct Index {
         .visibility(this.currentIndex === 0 ? Visibility.Visible : Visibility.None)
 
         Column() {
+          VoiceTranslatePageContent({ currentIndex: this.currentIndex })
+        }
+        .width('100%')
+        .height('100%')
+        .visibility(this.currentIndex === 1 ? Visibility.Visible : Visibility.None)
+
+        Column() {
           HistoryPageContent({
             currentIndex: this.currentIndex,
             navBarH: this.navBarH,
@@ -165,7 +171,7 @@ struct Index {
         .width('100%')
         .height('100%')
         .padding({ top: this.statusBarH })
-        .visibility(this.currentIndex === 1 ? Visibility.Visible : Visibility.None)
+        .visibility(this.currentIndex === 2 ? Visibility.Visible : Visibility.None)
 
         Column() {
           SettingsPageContent({ currentIndex: this.currentIndex })
@@ -173,7 +179,7 @@ struct Index {
         .width('100%')
         .height('100%')
         .padding({ top: this.statusBarH })
-        .visibility(this.currentIndex === 2 ? Visibility.Visible : Visibility.None)
+        .visibility(this.currentIndex === 3 ? Visibility.Visible : Visibility.None)
 
         // 底部渐隐蒙版：透明 → 页面底色。列表内容滚入胶囊区域时自然淡出，
         // 避免被不透明胶囊「生硬切割」。高度对齐官方规范（design-guides「底部页签」：
@@ -202,15 +208,14 @@ struct Index {
         // 历史页多选/回收站态：隐藏蒙版，把列表空间全部让出来
         .visibility(this.historySubmode ? Visibility.None : Visibility.Visible)
 
-        // 悬浮胶囊页签：248×56vp，不透明底色 + 投影。
-        // 不用 backgroundBlurStyle：模糊材质在部分设备上的取样/扩散区域大于组件本身，
-        // 会在页签正后方渲染出一条与页面底色不同的灰蓝色带（真机/模拟器可见）。
+        // 悬浮胶囊页签：4 页签，紧凑规格（每项 64vp + 8 边距 = 264vp，热区远高于 40vp 底线）
         Row() {
           this.tabItem(0)
           this.tabItem(1)
           this.tabItem(2)
+          this.tabItem(3)
         }
-        .width(248)
+        .width(264)
         .height(56)
         .borderRadius(28)
         .backgroundColor($r('app.color.card_bg'))

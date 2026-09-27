@@ -45,9 +45,9 @@ export interface TestResult {
   message: string;
 }
 
-/** 历史附加字段（图片翻译等非默认记录用；不传 = 文本记录） */
+/** 历史附加字段（图片翻译/语音翻译等非默认记录用；不传 = 文本记录） */
 export interface TranslateExtra {
-  /** 记录类型：0=文本（默认），1=图片翻译 */
+  /** 记录类型：0=文本（默认），1=图片翻译，2=语音翻译 */
   recordType?: number;
   /** 扩展信息 JSON（图片翻译存缩略图 base64 等） */
   meta?: string;
@@ -525,8 +525,8 @@ export class TranslateUseCase {
 
   /** 聚合模式「采用」某条结果后写入历史 */
   static async saveAdopted(source: string, result: TranslationResult,
-    engineId: string, from: string, to: string): Promise<void> {
-    await TranslateUseCase.saveHistory(source, result, engineId, from, to);
+    engineId: string, from: string, to: string, extra?: TranslateExtra): Promise<void> {
+    await TranslateUseCase.saveHistory(source, result, engineId, from, to, extra);
   }
 
   private static async saveHistory(source: string, result: TranslationResult,

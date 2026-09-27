@@ -1,10 +1,12 @@
 /**
- * 「语音服务TTS / 文字识别服务OCR」管理页（NavDestination，pageKind 路由注入，两页共用组件）：
+ * 「语音服务TTS / 文字识别服务OCR / 语音识别服务」管理页（NavDestination，pageKind 路由注入，三页共用组件）：
  * - OCR（'ocr'）：传统 OCR（腾讯/百度）+ AI 视觉两组，添加面板列对应目录；
  * - TTS（'tts'）：语音合成单组，添加面板列 TTS_PROVIDERS（小米 MiMo/OpenAI/OpenAI 兼容/Anthropic 兼容）。
+ * - ASR（'asr'）：语音识别单组，添加面板列 ASR_PROVIDERS（OpenAI/Whisper 兼容/讯飞/腾讯云）。
  * 行内 Toggle 开关、删除（二次确认）、组内长按拖动排序；点击行进入配置页（list 参数区分存储）。
- * 存储走 settingsStore 独立列表（tts_services_list / ocr_services_list），与翻译 services_list 完全隔离；
- * 增删改后 bump PILL_VERSION_KEY，偏好设置的 TTS/OCR 服务选择 Select 实时刷新。
+ * 存储走 settingsStore 独立列表（tts_services_list / ocr_services_list / asr_services_list），
+ * 与翻译 services_list 完全隔离；
+ * 增删改后 bump PILL_VERSION_KEY，偏好设置的 TTS/OCR/ASR 服务选择 Select 实时刷新。
  * 注意：添加面板刻意不用 bindSheet——同节点双 sheet + 嵌套 @Builder 参数在真机上事件分发不稳定
  * （官方文档：@Builder 多参数不支持内部 UI 刷新），与 BuiltinServicesPage 同款 Stack 叠层方案。
  */
@@ -15,14 +17,15 @@ import {
   ProviderDef,
   OCR_TRAD_PROVIDERS,
   OCR_AI_PROVIDERS,
-  TTS_PROVIDERS
+  TTS_PROVIDERS,
+  ASR_PROVIDERS
 } from '../services/ProviderCatalog';
 import { PILL_VERSION_KEY } from '../components/EngineSelector';
 
 @Component
 export struct CloudServicesPage {
   @Consume('navPathStack') pathStack: NavPathStack;
-  /** 页面类别：'ocr' | 'tts'（Index PageMap 注入） */
+  /** 页面类别：'ocr' | 'tts' | 'asr'（Index PageMap 注入） */
   @Prop pageKind: string = 'ocr';
   /** 沉浸式避让高度（vp）：全屏窗口下系统标题栏不避让状态栏，用自定义标题行 + 手动避让 */
   @StorageProp('ux_statusBarH') statusBarH: number = 0;
@@ -44,8 +47,12 @@ export struct CloudServicesPage {
     this.getUIContext().getPromptAction().showToast({ message: msg });
   }
 
-  private get navTitle(): string {
-    return this.pageKind === 'ocr' ? '文字识别服务OCR' : '语音服务TTS';
+  /** 标题（方法而非 getter：getter 在 build() 中运行时取空不渲染，与 ServiceConfigPage 的方法写法对齐） */
+  private navTitleText(): string {
+    if (this.pageKind === 'ocr') {
+      return '文字识别服务OCR';
+    }
+    return this.pageKind === 'asr' ? '语音识别服务' : '语音服务TTS';
   }
 
   /** 添加面板的传统分组目录（仅 OCR 页有传统服务商） */
@@ -53,17 +60,26 @@ export struct CloudServicesPage {
     return this.pageKind === 'ocr' ? OCR_TRAD_PROVIDERS : [];
   }
 
-  /** 添加面板的 AI 分组目录（OCR 的 AI 视觉 / TTS 的语音合成） */
+  /** 添加面板的 AI 分组目录（OCR 的 AI 视觉 / TTS 的语音合成 / ASR 的语音识别；过滤隐藏服务商） */
   private aiCatalog(): ProviderDef[] {
-    return this.pageKind === 'ocr' ? OCR_AI_PROVIDERS : TTS_PROVIDERS;
+    if (this.pageKind === 'ocr') {
+      return OCR_AI_PROVIDERS;
+    }
+    return (this.pageKind === 'asr' ? ASR_PROVIDERS : TTS_PROVIDERS)
+      .filter((p: ProviderDef): boolean => p.hidden !== true);
   }
 
   private refresh(): void {
-    const all = this.pageKind === 'ocr' ? settingsStore.getOcrServices() : settingsStore.getTtsServices();
+    const all = this.pageKind === 'ocr' ? settingsStore.getOcrServices()
+      : (this.pageKind === 'asr' ? settingsStore.getAsrServices() : settingsStore.getTtsServices());
     const trad: ServiceItem[] = [];
     const ai: ServiceItem[] = [];
     for (const s of all) {
       const def = findDef(s.defId);
+      // 隐藏服务商（如讯飞）：实例不显示（数据保留，恢复时去掉标记即可）
+      if (def !== undefined && def.hidden === true) {
+        continue;
+      }
       if (this.pageKind === 'ocr' && def !== undefined && def.kind === 'ocr-trad') {
         trad.push(s);
       } else {
@@ -246,7 +262,7 @@ export struct CloudServicesPage {
               this.pathStack.pop();
             })
 
-            Text(this.navTitle)
+            Text(this.navTitleText())
               .fontSize(20)
               .fontWeight(FontWeight.Bold)
               .fontColor($r('app.color.font_primary'))
@@ -280,7 +296,8 @@ export struct CloudServicesPage {
                       .width(48)
                       .height(48)
 
-                      Text(this.pageKind === 'ocr' ? '还没有添加 OCR 服务商' : '还没有添加语音服务商')
+                      Text(this.pageKind === 'ocr' ? '还没有添加 OCR 服务商'
+                        : (this.pageKind === 'asr' ? '还没有添加语音识别服务商' : '还没有添加语音服务商'))
                         .fontSize(13)
                         .fontWeight(FontWeight.Medium)
                         .fontColor($r('app.color.font_secondary'))
@@ -398,7 +415,8 @@ export struct CloudServicesPage {
                     }, (p: ProviderDef) => p.id)
                   }
 
-                  this.sheetLabel(this.pageKind === 'ocr' ? 'AI 服务商（视觉模型）' : 'AI 语音合成')
+                  this.sheetLabel(this.pageKind === 'ocr' ? 'AI 服务商（视觉模型）'
+                    : (this.pageKind === 'asr' ? '云端语音识别' : 'AI 语音合成'))
                   ForEach(this.aiCatalog(), (p: ProviderDef) => {
                     this.defRow(p)
                   }, (p: ProviderDef) => p.id)
@@ -561,11 +579,11 @@ export struct CloudServicesPage {
     .alignItems(HorizontalAlign.Start)
   }
 
-  /** AI 分组卡片（OCR 的 AI 视觉 / TTS 的语音合成；结构同传统分组） */
+  /** AI 分组卡片（OCR 的 AI 视觉 / TTS 的语音合成 / ASR 的语音识别；结构同传统分组） */
   @Builder
   aiGroupCard() {
     Column() {
-      this.groupTitle(this.pageKind === 'ocr' ? 'AI 视觉' : 'AI 语音合成')
+      this.groupTitle(this.pageKind === 'ocr' ? 'AI 视觉' : (this.pageKind === 'asr' ? '云端语音识别' : 'AI 语音合成'))
       List() {
         ForEach(this.aiItems, (s: ServiceItem) => {
           ListItem() {
