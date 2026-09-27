@@ -23,6 +23,14 @@ export struct PasswordDialog {
   @State password: string = '';
   /** 备份全局化（v1.0.5）：插件默认包含，可取消勾选 */
   @State includePlugins: boolean = true;
+  /** 窗口宽度（vp）：Ux 写入 AppStorage，弹窗宽度据此计算 */
+  @StorageProp('ux_winW') winW: number = 0;
+
+  /** 弹窗宽度：手机留 16vp 边距，平板封顶 340（customStyle 弹窗根节点 constraintSize maxWidth 真机不生效，须显式宽度） */
+  private dialogWidth(): number {
+    const w = this.winW > 0 ? this.winW - 32 : 360;
+    return Math.max(280, Math.min(w, 340));
+  }
 
   private canConfirm(): boolean {
     if (this.passwordOptional) {
@@ -121,8 +129,7 @@ export struct PasswordDialog {
       }
       .width('100%')
     }
-    .width('100%')
-    .constraintSize({ maxWidth: 340 })
+    .width(this.dialogWidth())
     .padding(16)
     .borderRadius(24)
     .backgroundColor($r('app.color.card_bg'))

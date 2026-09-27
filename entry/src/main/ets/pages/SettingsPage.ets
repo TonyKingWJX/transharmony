@@ -12,6 +12,18 @@ import { EngineRegistry } from '../services/EngineRegistry';
 import { findDef } from '../services/ProviderCatalog';
 import { TranslateUseCase } from '../services/TranslateUseCase';
 import { BackupService, BackupPayload } from '../services/BackupService';
+import {
+  CloudBackupItem,
+  CloudBackupService,
+  CLOUD_SYNC_DONE,
+  CLOUD_SYNC_ERR_KEY,
+  CLOUD_SYNC_FAILED,
+  CLOUD_SYNC_IDLE,
+  CLOUD_SYNC_STATE_KEY,
+  CLOUD_SYNC_UPLOADING,
+  CLOUD_SYNC_WAITING
+} from '../services/CloudBackupService';
+import { CloudBackupListDialog } from '../components/CloudBackupListDialog';
 import { PasswordDialog } from '../components/PasswordDialog';
 import { AUTO_DETECT, LANGUAGE_LIST, LanguageItem, LangCode } from '../models/TranslationTypes';
 import { Ux } from '../common/Ux';
@@ -70,6 +82,24 @@ export struct SettingsPageContent {
   @State lastBackupAt: number = 0;
   /** 待恢复的备份文件字节（选文件成功后暂存，输入密码后解密应用） */
   private pendingRestoreBytes: Uint8Array | null = null;
+  /** 设备是否支持端云文件协同（不支持的设备隐藏云备份入口） */
+  @State cloudBackupSupported: boolean = false;
+  /** 云同步状态（CloudBackupService 写入；失败/等待原因见 cloudSyncErr） */
+  @StorageLink(CLOUD_SYNC_STATE_KEY) cloudSyncState: number = CLOUD_SYNC_IDLE;
+  @StorageLink(CLOUD_SYNC_ERR_KEY) cloudSyncErr: string = '';
+  /** 云端备份列表弹窗（恢复/删除） */
+  cloudListController: CustomDialogController = new CustomDialogController({
+    builder: CloudBackupListDialog({
+      onRestore: (item: CloudBackupItem): void => {
+        this.doCloudRestore(item);
+      },
+      onDelete: (item: CloudBackupItem): Promise<string> => {
+        return this.doCloudDelete(item);
+      }
+    }),
+    customStyle: true,
+    alignment: DialogAlignment.Center
+  });
   /** 备份弹窗（密码可选 + 「包含已安装插件」可选项） */
   backupPwdController: CustomDialogController = new CustomDialogController({
     builder: PasswordDialog({
@@ -121,6 +151,7 @@ export struct SettingsPageContent {
     this.asrEngineId = settingsStore.getAsrEngineId();
     this.refreshPluginEngines();
     this.reloadAccount();
+    this.cloudBackupSupported = CloudBackupService.isSupported(getContext(this) as common.UIAbilityContext);
     AppStorage.setOrCreate('pref_to_lang', this.toLang);
   }
 
@@ -474,6 +505,11 @@ export struct SettingsPageContent {
     if (payload === null) {
       return;
     }
+    this.confirmRestore(payload);
+  }
+
+  /** 恢复确认弹窗（本地文件与云空间恢复共用）：描述 + 合并/覆盖二选 */
+  private confirmRestore(payload: BackupPayload): void {
     const info = BackupService.describe(payload);
     this.getUIContext().showAlertDialog({
       title: '确认恢复',
@@ -484,14 +520,14 @@ export struct SettingsPageContent {
         value: '合并恢复',
         fontColor: $r('app.color.brand'),
         action: (): void => {
-          this.doApplyRestore(payload!, false);
+          this.doApplyRestore(payload, false);
         }
       },
       secondaryButton: {
         value: '覆盖恢复',
         fontColor: $r('app.color.warning'),
         action: (): void => {
-          this.doApplyRestore(payload!, true);
+          this.doApplyRestore(payload, true);
         }
       }
     });
@@ -514,6 +550,124 @@ export struct SettingsPageContent {
     } finally {
       this.backupBusy = false;
       this.pendingRestoreBytes = null;
+    }
+  }
+
+  // ---- 云空间备份与恢复 ----
+
+  /** 云备份入口登录门控：未登录弹窗引导去账号页 */
+  private ensureCloudLogin(): boolean {
+    if (AccountService.isLoggedIn(getContext(this) as common.UIAbilityContext)) {
+      return true;
+    }
+    this.getUIContext().showAlertDialog({
+      title: '需要登录华为账号',
+      message: '云空间备份与恢复需先登录华为账号。备份将存入您自己的华为云空间，仅您本人可见。',
+      autoCancel: true,
+      alignment: DialogAlignment.Center,
+      primaryButton: {
+        value: '取消',
+        fontColor: $r('app.color.font_secondary'),
+        action: (): void => {
+        }
+      },
+      secondaryButton: {
+        value: '去登录',
+        fontColor: $r('app.color.brand'),
+        action: (): void => {
+          this.pathStack.pushPath({ name: 'AccountPage' });
+        }
+      }
+    });
+    return false;
+  }
+
+  private openCloudBackup(): void {
+    if (this.backupBusy || !this.ensureCloudLogin()) {
+      return;
+    }
+    this.getUIContext().showAlertDialog({
+      title: '备份至华为云空间',
+      message: '将全部历史、服务商配置（含密钥）、语音/识别服务与已安装插件备份到您的华为云空间，'
+        + '登录同一华为账号的鸿蒙设备均可恢复。\n\n备份包不设密码（与本地不设密码备份同构），'
+        + '仅存于您本人的云空间、受华为账号保护。',
+      autoCancel: true,
+      alignment: DialogAlignment.Center,
+      primaryButton: {
+        value: '取消',
+        fontColor: $r('app.color.font_secondary'),
+        action: (): void => {
+        }
+      },
+      secondaryButton: {
+        value: '开始备份',
+        fontColor: $r('app.color.brand'),
+        action: (): void => {
+          this.doCloudBackup();
+        }
+      }
+    });
+  }
+
+  /** 云备份：收集数据 → 无密码加密 → 写云同步目录 → 触发上云（状态由 @StorageLink 实时展示） */
+  private async doCloudBackup(): Promise<void> {
+    if (this.backupBusy) {
+      return;
+    }
+    this.backupBusy = true;
+    try {
+      const ctx = getContext(this) as common.UIAbilityContext;
+      const fileName = await CloudBackupService.backupToCloud(ctx);
+      this.lastBackupAt = BackupService.lastBackupAt();
+      this.toast('已备份：' + fileName + '，正在同步上云…');
+    } catch (e) {
+      this.toast('云空间备份失败：' + this.errText(e));
+    } finally {
+      this.backupBusy = false;
+    }
+  }
+
+  private openCloudRestoreList(): void {
+    if (this.backupBusy || !this.ensureCloudLogin()) {
+      return;
+    }
+    this.cloudListController.open();
+  }
+
+  /** 云恢复：按需下载（仅云端文件）→ 解析 → 复用「合并/覆盖」确认弹窗 */
+  private async doCloudRestore(item: CloudBackupItem): Promise<void> {
+    if (this.backupBusy) {
+      return;
+    }
+    this.backupBusy = true;
+    let payload: BackupPayload | null = null;
+    try {
+      if ((item.location & 1) === 0) {
+        this.toast('正在从云空间下载备份…');
+      }
+      const dlErr = await CloudBackupService.ensureDownloaded(item);
+      if (dlErr.length > 0) {
+        this.toast(dlErr);
+        return;
+      }
+      payload = await CloudBackupService.parseBackup(item);
+    } catch (e) {
+      this.toast('恢复失败：' + this.errText(e));
+    } finally {
+      this.backupBusy = false;
+    }
+    if (payload !== null) {
+      this.confirmRestore(payload);
+    }
+  }
+
+  /** 云删除（列表弹窗回调）：返回错误文案（空串=成功），弹窗据此刷新 */
+  private async doCloudDelete(item: CloudBackupItem): Promise<string> {
+    try {
+      await CloudBackupService.deleteBackup(item);
+      return '';
+    } catch (e) {
+      return this.errText(e);
     }
   }
 
@@ -920,6 +1074,80 @@ export struct SettingsPageContent {
             .onClick(() => {
               this.openRestore();
             })
+
+            if (this.cloudBackupSupported) {
+              Divider().color($r('app.color.divider')).strokeWidth(0.8)
+
+              Row() {
+                Column({ space: 2 }) {
+                  Text('备份至华为云空间')
+                    .fontSize(15)
+                    .fontColor($r('app.color.font_primary'))
+                  Text('历史与服务配置存入您的华为云空间（需登录华为账号）')
+                    .fontSize(11)
+                    .fontColor($r('app.color.font_tertiary'))
+                  if (this.cloudSyncState === CLOUD_SYNC_FAILED || this.cloudSyncState === CLOUD_SYNC_WAITING) {
+                    Text(this.cloudSyncErr)
+                      .fontSize(10)
+                      .fontColor(this.cloudSyncState === CLOUD_SYNC_FAILED
+                        ? $r('app.color.warning') : $r('app.color.font_tertiary'))
+                  }
+                }
+                .alignItems(HorizontalAlign.Start)
+                .layoutWeight(1)
+
+                if (this.backupBusy) {
+                  LoadingProgress().width(20).height(20).color($r('app.color.brand'))
+                } else if (this.cloudSyncState === CLOUD_SYNC_UPLOADING) {
+                  LoadingProgress().width(20).height(20).color($r('app.color.brand'))
+                } else if (this.cloudSyncState === CLOUD_SYNC_DONE) {
+                  Text('已上云')
+                    .fontSize(11)
+                    .fontColor($r('app.color.brand'))
+                } else if (this.cloudSyncState === CLOUD_SYNC_FAILED) {
+                  Text('上云失败')
+                    .fontSize(11)
+                    .fontColor($r('app.color.warning'))
+                } else if (this.cloudSyncState === CLOUD_SYNC_WAITING) {
+                  Text('待上云')
+                    .fontSize(11)
+                    .fontColor($r('app.color.font_tertiary'))
+                } else {
+                  SymbolGlyph($r('sys.symbol.chevron_right'))
+                    .fontSize(16)
+                    .fontColor([$r('app.color.font_fourth')])
+                }
+              }
+              .width('100%')
+              .padding({ top: 13, bottom: 13 })
+              .onClick(() => {
+                this.openCloudBackup();
+              })
+
+              Divider().color($r('app.color.divider')).strokeWidth(0.8)
+
+              Row() {
+                Column({ space: 2 }) {
+                  Text('从华为云空间恢复')
+                    .fontSize(15)
+                    .fontColor($r('app.color.font_primary'))
+                  Text('选择云空间备份恢复，换机迁移更方便（需登录华为账号）')
+                    .fontSize(11)
+                    .fontColor($r('app.color.font_tertiary'))
+                }
+                .alignItems(HorizontalAlign.Start)
+                .layoutWeight(1)
+
+                SymbolGlyph($r('sys.symbol.chevron_right'))
+                  .fontSize(16)
+                  .fontColor([$r('app.color.font_fourth')])
+              }
+              .width('100%')
+              .padding({ top: 13, bottom: 13 })
+              .onClick(() => {
+                this.openCloudRestoreList();
+              })
+            }
 
             Divider().color($r('app.color.divider')).strokeWidth(0.8)
 

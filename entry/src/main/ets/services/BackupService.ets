@@ -10,6 +10,7 @@ import { TransImageStore } from '../utils/TransImageStore';
 import { PluginInstaller, PluginBackup } from './plugin/PluginInstaller';
 import { bobPluginEngine } from './plugin/BobPluginEngine';
 import { PILL_VERSION_KEY } from '../components/EngineSelector';
+import { deviceDisplayName } from '../utils/DeviceName';
 
 /**
  * 本地备份与恢复：
@@ -93,6 +94,8 @@ export interface BackupPayload {
   ocrServices?: ServiceItem[];
   /** v1.0.8：语音识别 ASR 实例（可选；旧备份无此字段，恢复时保留本机现值） */
   asrServices?: ServiceItem[];
+  /** v1.0.9：备份来源设备名（可选；旧备份无此字段，仅展示用） */
+  deviceName?: string;
 }
 
 /** 备份头信息（选文件后判定是否需要输密码） */
@@ -121,6 +124,13 @@ function pad2(n: number): string {
 function backupFileName(now: number): string {
   const d = new Date(now);
   return '鸿译备份_' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate())
+    + '_' + pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds()) + '.htrans';
+}
+
+/** 云备份文件名（不含目录）：鸿译云备份_<设备标识>_20260911_153000.htrans（设备标识用于多设备列表辨识） */
+export function cloudBackupFileName(now: number, deviceTag: string): string {
+  const d = new Date(now);
+  return '鸿译云备份_' + deviceTag + '_' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate())
     + '_' + pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds()) + '.htrans';
 }
 
@@ -282,6 +292,34 @@ export class BackupService {
   }
 
   private static async doBackup(ctx: common.UIAbilityContext, password: string, includePlugins: boolean): Promise<string> {
+    const payload = await BackupService.collectPayload(ctx, includePlugins);
+    const bytes = await BackupService.encryptPayload(JSON.stringify(payload), password, password.length > 0);
+    // DOWNLOAD 模式：直达 Download/<包名>/，返回目录 URI（持久化权限）
+    const saveOpts = new picker.DocumentSaveOptions();
+    saveOpts.pickerMode = picker.DocumentPickerMode.DOWNLOAD;
+    const dvp = new picker.DocumentViewPicker(ctx);
+    const uris = await dvp.save(saveOpts);
+    if (uris === undefined || uris.length === 0) {
+      return '';
+    }
+    const fileName = backupFileName(Date.now());
+    const filePath = new fileUri.FileUri(uris[0] + '/' + fileName).path;
+    const file = fs.openSync(filePath, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
+    try {
+      fs.writeSync(file.fd, bytes.buffer);
+    } finally {
+      fs.closeSync(file);
+    }
+    await settingsStore.setLastBackupAt(Date.now());
+    return fileName;
+  }
+
+  /**
+   * 收集全部备份内容为载荷（本地备份与云备份共用）：
+   * 全部历史（含回收站）+ 服务商配置（翻译/TTS/OCR/ASR 四列表，含密钥）+ 偏好设置
+   * + 已安装插件（includePlugins=true）。不含图片与本地翻译模型包。
+   */
+  static async collectPayload(ctx: common.UIAbilityContext, includePlugins: boolean): Promise<BackupPayload> {
     const history = await historyStore.getAll();
     const rows: BackupHistoryRow[] = [];
     for (const h of history) {
@@ -297,11 +335,11 @@ export class BackupService {
         meta: h.meta
       });
     }
-    const now = Date.now();
     const payload: BackupPayload = {
       version: 2,
       app: 'transharmony',
-      exportedAt: now,
+      exportedAt: Date.now(),
+      deviceName: deviceDisplayName(),
       history: rows,
       services: settingsStore.getServices(),
       ttsServices: settingsStore.getTtsServices(),
@@ -328,30 +366,30 @@ export class BackupService {
     if (includePlugins) {
       payload.plugins = await PluginInstaller.collectAllForBackup(ctx);
     }
-    const bytes = await BackupService.encryptPayload(JSON.stringify(payload), password, password.length > 0);
-    // DOWNLOAD 模式：直达 Download/<包名>/，返回目录 URI（持久化权限）
-    const saveOpts = new picker.DocumentSaveOptions();
-    saveOpts.pickerMode = picker.DocumentPickerMode.DOWNLOAD;
-    const dvp = new picker.DocumentViewPicker(ctx);
-    const uris = await dvp.save(saveOpts);
-    if (uris === undefined || uris.length === 0) {
-      return '';
-    }
-    const fileName = backupFileName(now);
-    const filePath = new fileUri.FileUri(uris[0] + '/' + fileName).path;
-    const file = fs.openSync(filePath, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
-    try {
-      fs.writeSync(file.fd, bytes.buffer);
-    } finally {
-      fs.closeSync(file);
-    }
-    await settingsStore.setLastBackupAt(now);
-    return fileName;
+    return payload;
+  }
+
+  /** 云备份字节流：无密码 THBK2（数据存用户私有云空间，仅格式统一与完整性校验，与本地无密码备份同构） */
+  static async payloadToBytesNoPassword(payload: BackupPayload): Promise<Uint8Array> {
+    return BackupService.encryptPayload(JSON.stringify(payload), '', false);
   }
 
   /** 上次备份时间戳（0=从未备份） */
   static lastBackupAt(): number {
     return settingsStore.getLastBackupAt();
+  }
+
+  /** 读取应用可达路径的备份文件为字节（本地 picker 与云空间恢复共用） */
+  static async readFileBytes(path: string): Promise<Uint8Array> {
+    const stat = fs.statSync(path);
+    const buf = new ArrayBuffer(stat.size);
+    const file = fs.openSync(path, fs.OpenMode.READ_ONLY);
+    try {
+      fs.readSync(file.fd, buf);
+    } finally {
+      fs.closeSync(file);
+    }
+    return new Uint8Array(buf);
   }
 
   /** 拉起系统文件管理器选择备份文件，返回文件字节（用户取消返回 null） */
@@ -365,15 +403,7 @@ export class BackupService {
       return null;
     }
     const path = new fileUri.FileUri(uris[0]).path;
-    const stat = fs.statSync(path);
-    const buf = new ArrayBuffer(stat.size);
-    const file = fs.openSync(path, fs.OpenMode.READ_ONLY);
-    try {
-      fs.readSync(file.fd, buf);
-    } finally {
-      fs.closeSync(file);
-    }
-    return new Uint8Array(buf);
+    return await BackupService.readFileBytes(path);
   }
 
   /** 解密并校验文件（密码错误/损坏抛错），返回 payload 给 UI 二次确认（失败采集日志） */
@@ -398,8 +428,11 @@ export class BackupService {
   static describe(payload: BackupPayload): string {
     const d = new Date(payload.exportedAt);
     let text = '备份时间 ' + d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())
-      + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes())
-      + ' · 历史 ' + payload.history.length + ' 条 · 服务商 ' + payload.services.length + ' 个';
+      + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    if (payload.deviceName !== undefined && payload.deviceName.length > 0) {
+      text += ' · 来自 ' + payload.deviceName;
+    }
+    text += ' · 历史 ' + payload.history.length + ' 条 · 服务商 ' + payload.services.length + ' 个';
     if (payload.ttsServices !== undefined && payload.ttsServices.length > 0) {
       text += ' · 语音 ' + payload.ttsServices.length + ' 个';
     }

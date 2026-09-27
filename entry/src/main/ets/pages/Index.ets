@@ -26,6 +26,14 @@ import { PluginServicesPage } from './PluginServicesPage';
 import { PluginConfigPage } from './PluginConfigPage';
 import { CloudServicesPage } from './CloudServicesPage';
 import { HISTORY_VERSION_KEY } from '../services/HistoryStore';
+import { settingsStore } from '../services/SettingsStore';
+import { devLogStore } from '../services/DevLogStore';
+import { FirstUseGuideSheet, FirstUseGuideDialog } from '../components/FirstUseGuideSheet';
+import { privacyManager } from '@kit.AppGalleryKit';
+import { commonEventManager, BusinessError } from '@kit.BasicServicesKit';
+
+/** 首次使用引导版本：内容改版时 bump 可对老用户重展一次；卸载重装自然重置 */
+const FIRST_USE_GUIDE_VERSION = '1';
 
 /** 路由表：navDestination 要求 @Builder 函数引用（官方约束，不能用行内 lambda） */
 @Builder
@@ -92,6 +100,23 @@ struct Index {
   @StorageProp('ux_winW') winW: number = 0;
   /** 历史数据版本号：HistoryStore 每次写操作后 bump，桥接给 V2 历史页实时刷新 */
   @StorageProp(HISTORY_VERSION_KEY) historyVersion: number = 0;
+  /** 首次使用引导半模态（隐私政策同意后首启展示一次） */
+  @State guideShow: boolean = false;
+  /** 隐私弹框签署结果公共事件订阅者（用户点「同意」时实时触发引导判定） */
+  private guidePrivacySubscriber: commonEventManager.CommonEventSubscriber | null = null;
+  /** 引导防重入（事件/查询多通道同时就绪时只开一次） */
+  private guideOpening: boolean = false;
+  /** 平板/宽屏（≥600vp）引导容器：居中大卡片对话框 */
+  guideDialogController: CustomDialogController = new CustomDialogController({
+    builder: FirstUseGuideDialog({
+      onClosed: (): void => {
+        this.onGuideClosed();
+      }
+    }),
+    customStyle: true,
+    alignment: DialogAlignment.Center,
+    autoCancel: true
+  });
 
   /** 页签图标：选中态用 fill 变体（官方底部页签规范） */
   private readonly TAB_ICONS: [Resource, Resource][] = [
@@ -109,6 +134,173 @@ struct Index {
       return true;
     }
     return false;
+  }
+
+  aboutToAppear(): void {
+    this.subscribePrivacyEvent();
+    // 启动单次查询延后 3 秒：给系统托管弹窗留出呈现时间（过早查询与弹窗展示争抢服务，实测会偶发延迟弹窗）
+    setTimeout((): void => {
+      this.tryShowFirstUseGuide();
+    }, 3000);
+  }
+
+  /**
+   * 官方页面回调：每次页面显示（含应用从后台切回）补查一次引导判定，
+   * 覆盖「同意隐私后切走再回来」与公共事件未送达的场景（官方 onPageShow，替代自造前台广播）。
+   */
+  onPageShow(): void {
+    this.tryShowFirstUseGuide();
+  }
+
+  aboutToDisappear(): void {
+    if (this.guidePrivacySubscriber !== null) {
+      try {
+        commonEventManager.unsubscribe(this.guidePrivacySubscriber);
+      } catch (e) {
+        // 进程退出场景，忽略解订异常
+      }
+      this.guidePrivacySubscriber = null;
+    }
+  }
+
+  /** 订阅隐私弹框签署结果公共事件（应用市场在用户点「同意」时发送，resultType=1 已同意） */
+  private subscribePrivacyEvent(): void {
+    const info: commonEventManager.CommonEventSubscribeInfo = {
+      events: ['usual.event.PRIVACY_STATE_CHANGED']
+    };
+    commonEventManager.createSubscriber(info).then((sub: commonEventManager.CommonEventSubscriber) => {
+      this.guidePrivacySubscriber = sub;
+      devLogStore.append('info', 'guide', '隐私事件订阅成功');
+      commonEventManager.subscribe(sub, (err, data) => {
+        if (err) {
+          devLogStore.append('warn', 'guide', '隐私事件回调异常(' + err.code + ')');
+          return;
+        }
+        // 事件数据位置兼容：官方示例走 data.data JSON，兜底 parameters（部分系统事件走 parameters）
+        let resultType = NaN;
+        let source = '';
+        try {
+          const payload = JSON.parse(data?.data ?? '{}') as Record<string, Object>;
+          resultType = Number(payload['resultType']);
+          if (!Number.isNaN(resultType)) {
+            source = 'data';
+          }
+        } catch (e) {
+          // data 非JSON时走 parameters
+        }
+        if (Number.isNaN(resultType)) {
+          try {
+            const params = data?.parameters as Record<string, Object>;
+            resultType = Number(params?.['resultType']);
+            source = 'parameters';
+          } catch (e) {
+            return;
+          }
+        }
+        devLogStore.append('info', 'guide', '收到隐私事件：resultType=' + resultType + ' 来源=' + source);
+        if (resultType === 1) {
+          // 稍候再弹：等托管弹窗收尾动画走完，避免引导与弹窗 dismissal 叠加（真机实测叠加会冻结交互）
+          setTimeout((): void => {
+            this.showGuide();
+          }, 800);
+        }
+      });
+    }).catch((e: BusinessError): void => {
+      devLogStore.append('warn', 'guide', '隐私事件订阅失败(' + e.code + ')：' + (e.message ?? ''));
+    });
+  }
+
+  /**
+   * 隐私政策是否已同意：全部协议 FULL_MODE_AGREED。
+   * ⚠️ 空列表 ≠ 已同意：托管服务在弹窗流程完成前可能返回空列表（签署记录尚未注册），
+   * 此前把空列表当"无隐私门槛"导致引导抢在隐私弹窗之前弹出——空列表必须视为未同意。
+   */
+  private privacyAgreed(): boolean {
+    const results: privacyManager.AppPrivacyResult[] = privacyManager.getAppPrivacyResult();
+    if (results.length === 0) {
+      return false;
+    }
+    for (const r of results) {
+      if (r.result !== privacyManager.AppPrivacyResultType.FULL_MODE_AGREED) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** 隐私签署状态原文（诊断日志用：size + 各协议 result 值，异常带错误码） */
+  private privacyStateText(): string {
+    try {
+      const results: privacyManager.AppPrivacyResult[] = privacyManager.getAppPrivacyResult();
+      if (results.length === 0) {
+        return 'size=0(签署记录未注册)';
+      }
+      let text = 'size=' + results.length;
+      for (const r of results) {
+        text += ' result=' + r.result;
+      }
+      return text;
+    } catch (e) {
+      const be = e as BusinessError;
+      return '异常(' + be.code + '):' + (be.message ?? '');
+    }
+  }
+
+  /** 按屏宽分端展示：平板/宽屏走居中大卡片对话框，手机走 bindSheet 半模态（防重入） */
+  private showGuide(): void {
+    if (this.guideOpening) {
+      return;
+    }
+    this.guideOpening = true;
+    devLogStore.append('info', 'guide', '展示引导：容器=' + (this.winW >= 600 ? '平板对话框' : '手机半模态'));
+    if (this.winW >= 600) {
+      this.guideDialogController.open();
+    } else {
+      this.guideShow = true;
+    }
+  }
+
+  /** 手机半模态关闭收口（平板走 FirstUseGuideDialog.onClosed） */
+  private onGuideClosed(): void {
+    settingsStore.setFirstUseGuideShown(FIRST_USE_GUIDE_VERSION);
+    devLogStore.append('info', 'guide', '引导关闭 → 写「已展示」标记');
+  }
+
+  /**
+   * 首启引导判定（「已展示」标记未写入时）：启动/回显时单次查询隐私签署状态——已同意立即弹；
+   * 未同意不轮询不重试（回归官方文档做法），等托管弹窗的
+   * `usual.event.PRIVACY_STATE_CHANGED` 公共事件或 onPageShow 回切补查触发本判定。
+   */
+  private tryShowFirstUseGuide(): void {
+    if (this.guideOpening) {
+      return;
+    }
+    const shown = settingsStore.getFirstUseGuideShown();
+    if (shown === FIRST_USE_GUIDE_VERSION) {
+      return;
+    }
+    try {
+      if (this.privacyAgreed()) {
+        devLogStore.append('info', 'guide', '判定：已同意 → 弹引导 [' + this.privacyStateText() + ']');
+        this.showGuide();
+      } else {
+        devLogStore.append('info', 'guide', '判定：未同意 → 等隐私事件/回切补查 [' + this.privacyStateText() + ']');
+      }
+    } catch (e) {
+      const be = e as BusinessError;
+      devLogStore.append('warn', 'guide', '隐私查询异常(' + be.code + ')：' + (be.message ?? '') + ' → 等隐私事件');
+    }
+  }
+
+  /** 首次使用引导半模态内容（bindSheet builder：三页引导，见 FirstUseGuideSheet） */
+  @Builder
+  guideSheetBuilder() {
+    FirstUseGuideSheet({
+      onClose: (): void => {
+        this.guideShow = false;
+      },
+      bottomSafePad: this.navBarH
+    })
   }
 
   @Builder
@@ -237,5 +429,17 @@ struct Index {
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
     .width('100%')
     .height('100%')
+    // 首次使用引导：高度默认 LARGE（几乎全屏=半模态最高档）；showClose 默认 true（右上角系统×）；
+    // 圆角/拖拽条/下滑关闭为官方默认。preferType POPUP：手机底部弹出、平板自动居中（官方折叠屏最佳实践）。
+    // $$ 双向绑定必须保留：下滑/×关闭时系统回写 guideShow=false，否则状态残留下次弹不出来。
+    .bindSheet($$this.guideShow, this.guideSheetBuilder(), {
+      height: SheetSize.LARGE,
+      preferType: SheetType.POPUP,
+      backgroundColor: $r('app.color.card_bg'),
+      // 任意方式关闭（下滑/×/进入鸿译）统一写「已展示」标记，保证只弹一次
+      onDisappear: (): void => {
+        this.onGuideClosed();
+      }
+    })
   }
 }

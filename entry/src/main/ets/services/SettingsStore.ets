@@ -684,6 +684,15 @@ export class SettingsStore {
     return this.put('nmt_models_migrated', '1');
   }
 
+  /** 首次使用引导已展示标记（存引导版本号；引导内容改版时 bump 版本可对老用户重展一次，卸载重装自然重置） */
+  getFirstUseGuideShown(): string {
+    return this.getStr('first_use_guide_shown', '');
+  }
+
+  setFirstUseGuideShown(version: string): Promise<void> {
+    return this.put('first_use_guide_shown', version);
+  }
+
   /** 离线引擎是否生效中（总开关 + 语言包均开启；added 只影响添加面板展示） */
   isOfflineActive(): boolean {
     return this.getOfflineEnabled() && this.getOfflinePackEnabled();
