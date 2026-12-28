@@ -89,16 +89,16 @@ export class CloudBackupService {
     const payload = await BackupService.collectPayload(ctx, true);
     const bytes = await BackupService.payloadToBytesNoPassword(payload);
     const dir = ctx.cloudFileDir;
-    if (!fs.accessSync(dir)) {
-      fs.mkdirSync(dir, true);
+    if (!(await fs.access(dir))) {
+      await fs.mkdir(dir, true);
     }
     const now = Date.now();
     const path = dir + '/' + cloudBackupFileName(now, sanitizeFileTag(deviceDisplayName()));
-    const file = fs.openSync(path, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
+    const file: fs.File = await fs.open(path, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
     try {
-      fs.writeSync(file.fd, bytes.buffer);
+      await fs.write(file.fd, bytes.buffer);
     } finally {
-      fs.closeSync(file);
+      await fs.close(file);
     }
     await settingsStore.setLastBackupAt(now);
     CloudBackupService.triggerSync();

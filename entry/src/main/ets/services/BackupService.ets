@@ -304,11 +304,11 @@ export class BackupService {
     }
     const fileName = backupFileName(Date.now());
     const filePath = new fileUri.FileUri(uris[0] + '/' + fileName).path;
-    const file = fs.openSync(filePath, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
+    const file: fs.File = await fs.open(filePath, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
     try {
-      fs.writeSync(file.fd, bytes.buffer);
+      await fs.write(file.fd, bytes.buffer);
     } finally {
-      fs.closeSync(file);
+      await fs.close(file);
     }
     await settingsStore.setLastBackupAt(Date.now());
     return fileName;

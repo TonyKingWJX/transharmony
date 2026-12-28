@@ -166,13 +166,13 @@ export struct PluginServicesPage {
         return;
       }
       const path = new fileUri.FileUri(uris[0]).path;
-      const stat = fileIo.statSync(path);
+      const stat: fileIo.Stat = await fileIo.stat(path);
       const buf = new ArrayBuffer(stat.size);
-      const file = fileIo.openSync(path, fileIo.OpenMode.READ_ONLY);
+      const file: fileIo.File = await fileIo.open(path, fileIo.OpenMode.READ_ONLY);
       try {
-        fileIo.readSync(file.fd, buf);
+        await fileIo.read(file.fd, buf);
       } finally {
-        fileIo.closeSync(file);
+        await fileIo.close(file);
       }
       const rec = await PluginInstaller.installFromBytes(this.ctx(), new Uint8Array(buf));
       // 同步登记进引擎管理器：否则下次 rebuild 前建不出 adapter（chip 不出现）
